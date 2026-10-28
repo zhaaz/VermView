@@ -19,7 +19,8 @@ Ein geschützter Webviewer kann später ergänzt werden, ist aber nicht Bestandt
 
 - Apartments anlegen, bearbeiten und archivieren
 - frei wählbare Apartmentfarbe
-- Apartment-Metadaten wie Name, Nummer, Beschreibung, Größe, Ausstattung und Notizen
+- Objekte/Standorte mit vollständiger Anschrift
+- Apartment-Metadaten wie Name, Nummer, Objektzuordnung, Beschreibung, Größe, Ausstattung und Notizen
 - Eigentümer als eigene Stammdaten mit Telefon, Mobilnummer, E-Mail und postalischer Anschrift
 - Zuordnung eines aktuellen Eigentümers zu einem oder mehreren Apartments
 - Privat- und Firmenkunden speichern
@@ -46,9 +47,12 @@ Reservierungen und Buchungen blockieren den Zeitraum. Angebote und stornierte Vo
 ### Rechnungen
 
 - deutsche Basisrechnung als PDF
-- zunächst 19 % Umsatzsteuer, später konfigurierbar
-- fortlaufende, eindeutige Rechnungsnummer
-- Leistungszeitraum und Festpreis aus dem Vorgang
+- Rechnungsaussteller getrennt vom Apartment-Eigentümer
+- konfigurierbare Umsatzsteuersätze je Rechnungsposition
+- optionale Übernachtungs-/Beherbergungsteuer als eigene Position
+- fortlaufende, eindeutige Rechnungsnummer mit konfigurierbarem Format
+- Leistungszeitraum, berechnete Nächte und Festpreis aus dem Vorgang
+- Belegungstage und berechnete Nächte werden getrennt behandelt
 - Zahlungsstatus: offen, teilweise bezahlt oder bezahlt
 - optionales Zahlungsdatum und interne Zahlungsnotiz
 - keine Buchhaltung und keine Kontenführung in Version 1

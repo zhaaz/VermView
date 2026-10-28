@@ -8,7 +8,9 @@ Der aktuelle Entwicklungsstand enthält:
 - lokale SQLite-Datenbank
 - versionierte Datenbankmigrationen mit Alembic
 - Grundtabellen für Eigentümer, Apartments, Kunden und Audit-Ereignisse
+- Eigentümerverwaltung mit Suche, Bearbeitung und Archivierung
 - technische, rotierende Logdatei
+- Schutz vor mehrfachem Programmstart
 
 ## Voraussetzungen
 

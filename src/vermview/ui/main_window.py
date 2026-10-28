@@ -16,8 +16,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
+from vermview.ui.owner_page import OwnerPage
 
 
 PAGES: tuple[tuple[str, str], ...] = (
@@ -34,9 +36,12 @@ PAGES: tuple[tuple[str, str], ...] = (
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, database_path: Path) -> None:
+    def __init__(
+        self, database_path: Path, session_factory: sessionmaker[Session]
+    ) -> None:
         super().__init__()
         self.database_path = database_path
+        self.session_factory = session_factory
         self.setWindowTitle("VermView")
         self.setMinimumSize(1050, 680)
         self.resize(1280, 800)
@@ -51,7 +56,11 @@ class MainWindow(QMainWindow):
         sidebar, buttons = self._create_sidebar()
         self.pages = QStackedWidget()
         for index, (title, subtitle) in enumerate(PAGES):
-            self.pages.addWidget(self._create_page(title, subtitle, is_overview=index == 0))
+            if title == "Eigentümer":
+                page = OwnerPage(self.session_factory)
+            else:
+                page = self._create_page(title, subtitle, is_overview=index == 0)
+            self.pages.addWidget(page)
 
         for index, button in enumerate(buttons):
             button.clicked.connect(lambda checked=False, page=index: self.pages.setCurrentIndex(page))

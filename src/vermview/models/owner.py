@@ -35,3 +35,9 @@ class Owner(TimestampMixin, Base):
 
     apartments: Mapped[list[Apartment]] = relationship(back_populates="owner")
 
+    @property
+    def display_name(self) -> str:
+        if self.owner_type == "company" and self.company_name:
+            return self.company_name
+        return " ".join(part for part in (self.first_name, self.last_name) if part).strip()
+

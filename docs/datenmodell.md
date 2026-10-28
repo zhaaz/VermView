@@ -28,6 +28,23 @@ Eigentümer werden unabhängig von Apartments gepflegt, da eine Person oder Firm
 
 In Version 1 besitzt jedes Apartment höchstens einen aktuellen Eigentümer. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern.
 
+### properties
+
+Objekte/Standorte werden getrennt von Apartments gepflegt, weil mehrere Apartments dieselbe Anschrift und dieselben Hinweise verwenden können.
+
+| Feld | Zweck |
+|---|---|
+| id | interne ID |
+| code | eindeutige Kurzbezeichnung |
+| name | Anzeigename des Objekts |
+| street, house_number | Straße und Hausnummer |
+| address_extra | optionaler Anschriftzusatz |
+| postal_code, city, country | Postleitzahl, Ort und Land |
+| guest_information | objektbezogene Hinweise für Dokumente |
+| notes | interne Notizen |
+| is_active | aktiv oder archiviert |
+| created_at, updated_at | Zeitstempel |
+
 ### apartments
 
 | Feld | Zweck |
@@ -36,6 +53,7 @@ In Version 1 besitzt jedes Apartment höchstens einen aktuellen Eigentümer. Ein
 | code | eindeutige Nummer oder Kurzbezeichnung |
 | name | Anzeigename |
 | owner_id | optionaler aktueller Eigentümer |
+| property_id | zugehöriges Objekt/Standort |
 | color | Farbe im Belegungskalender |
 | description | Beschreibung |
 | size_sqm | optionale Größe |
@@ -83,6 +101,8 @@ Diese Tabelle bildet Angebote, Reservierungen, Buchungen und abgeschlossene oder
 | tax_rate | bei Erstellung verwendeter Steuersatz |
 | total_gross | vereinbarter Bruttobetrag |
 | guest_name | optionaler abweichender Gast |
+| guest_count | Anzahl der Gäste |
+| billable_nights | berechnete Nächte; unabhängig von blockierten Kalendertagen |
 | reservation_expires_at | optionale Wiedervorlage |
 | payment_status | open, partial oder paid |
 | payment_date | optionales Zahlungsdatum |
@@ -114,7 +134,7 @@ Beträge werden als Dezimalwerte und niemals als Gleitkommazahlen gespeichert.
 | net_amount, tax_rate, tax_amount, gross_amount | festgeschriebene Beträge |
 | customer_snapshot | unveränderliche Rechnungsanschrift |
 | issuer_snapshot | unveränderliche Vermieterdaten |
-| line_items_snapshot | unveränderliche Rechnungspositionen |
+| line_items_snapshot | unveränderliche Positionen mit Menge, Einheit, Einzelpreis und Steuersatz |
 | pdf_path | gespeicherte PDF-Datei |
 | document_hash | Prüfsumme des PDFs |
 | created_at | Zeitstempel |
@@ -138,7 +158,8 @@ Audit-Einträge werden über die normale Oberfläche nicht geändert oder gelös
 
 ### app_settings und number_sequences
 
-- Firmendaten, Standardsteuersatz und lokale Einstellungen
+- Daten des Rechnungsausstellers: Firma, Anschrift, Kontakt, USt-ID, Steuernummer, Register, Geschäftsführung und Bankverbindung
+- Standardsteuersätze, optionale Beherbergungsteuer und lokale Einstellungen
 - sichere Zähler für Vorgangs-, Kunden- und Rechnungsnummern
 - keine Passwörter oder Geheimnisse im Klartext
 

@@ -68,5 +68,71 @@ QLabel#StatusBadge {
     padding: 5px 10px;
     font-weight: 600;
 }
+QLabel#DialogTitle {
+    font-size: 22px;
+    font-weight: 700;
+}
+QGroupBox {
+    background: #FFFFFF;
+    border: 1px solid #E2E7F0;
+    border-radius: 10px;
+    font-weight: 600;
+    margin-top: 10px;
+    padding: 14px 10px 10px 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 5px;
+}
+QLineEdit, QPlainTextEdit, QComboBox {
+    background: #FFFFFF;
+    border: 1px solid #CBD3E1;
+    border-radius: 7px;
+    padding: 8px 10px;
+    selection-background-color: #4F6BED;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
+    border: 1px solid #4F6BED;
+}
+QPushButton {
+    background: #FFFFFF;
+    border: 1px solid #CBD3E1;
+    border-radius: 7px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background: #F0F3F9;
+}
+QPushButton:disabled {
+    color: #A3AABB;
+    background: #F5F6F8;
+}
+QPushButton[primary="true"] {
+    background: #4F6BED;
+    color: #FFFFFF;
+    border-color: #4F6BED;
+}
+QPushButton[primary="true"]:hover {
+    background: #4058CF;
+}
+QTableWidget {
+    background: #FFFFFF;
+    alternate-background-color: #F8F9FC;
+    border: 1px solid #E2E7F0;
+    border-radius: 9px;
+    gridline-color: #E8ECF3;
+    selection-background-color: #E8EDFF;
+    selection-color: #172033;
+}
+QHeaderView::section {
+    background: #EEF1F6;
+    color: #4A556D;
+    border: none;
+    border-bottom: 1px solid #DDE2EB;
+    padding: 9px;
+    font-weight: 600;
+}
 """
 

@@ -6,7 +6,7 @@ import sys
 from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from vermview.database import create_database_engine, run_migrations
+from vermview.database import create_database_engine, make_session_factory, run_migrations
 from vermview.logging_config import configure_logging
 from vermview.paths import resolve_app_paths
 from vermview.ui.main_window import MainWindow
@@ -37,6 +37,7 @@ def main() -> int:
         engine = create_database_engine(paths.database)
         with engine.connect() as connection:
             connection.exec_driver_sql("SELECT 1")
+        session_factory = make_session_factory(engine)
     except Exception:
         logging.exception("VermView konnte nicht gestartet werden")
         QMessageBox.critical(
@@ -47,7 +48,7 @@ def main() -> int:
         return 1
 
     try:
-        window = MainWindow(paths.database)
+        window = MainWindow(paths.database, session_factory)
         window.show()
         return application.exec()
     finally:

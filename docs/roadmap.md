@@ -14,7 +14,8 @@
 - [x] zentrale Konfiguration und Datenverzeichnisse
 - [x] SQLite, SQLAlchemy und erste Alembic-Migration
 - [ ] Apartmentverwaltung
-- [ ] Eigentümerverwaltung und Apartmentzuordnung
+- [x] Eigentümerverwaltung
+- [ ] Apartmentzuordnung
 - [ ] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
 - [x] technisches Logging
 - [x] fachliche Audit-Log-Datenstruktur
