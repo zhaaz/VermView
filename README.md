@@ -4,7 +4,7 @@ VermView ist eine lokale Windows-Anwendung zur Verwaltung eines Boardinghouses m
 
 Geplant sind:
 
-- Apartment- und Kundenverwaltung
+- Apartment-, Eigentümer- und Kundenverwaltung
 - grafische Belegungsübersicht
 - Angebote, Reservierungen, Buchungen und Sperrzeiten
 - Verfügbarkeits- und Konfliktprüfung

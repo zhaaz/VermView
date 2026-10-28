@@ -20,9 +20,10 @@ Geplante Navigation:
 3. Vorgänge
 4. Kunden
 5. Apartments
-6. Rechnungen
-7. Auswertungen
-8. Verwaltung
+6. Eigentümer
+7. Rechnungen
+8. Auswertungen
+9. Verwaltung
 
 ## Belegungsansicht
 
@@ -40,7 +41,7 @@ Geplante Navigation:
 
 ## Dialoge
 
-Apartment-, Kunden- und Vorgangsdialoge folgen demselben Muster:
+Apartment-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 
 - logisch gruppierte Felder
 - Pflichtfelder klar gekennzeichnet

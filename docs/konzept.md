@@ -20,8 +20,11 @@ Ein geschützter Webviewer kann später ergänzt werden, ist aber nicht Bestandt
 - Apartments anlegen, bearbeiten und archivieren
 - frei wählbare Apartmentfarbe
 - Apartment-Metadaten wie Name, Nummer, Beschreibung, Größe, Ausstattung und Notizen
+- Eigentümer als eigene Stammdaten mit Telefon, Mobilnummer, E-Mail und postalischer Anschrift
+- Zuordnung eines aktuellen Eigentümers zu einem oder mehreren Apartments
 - Privat- und Firmenkunden speichern
-- getrennte Kontakt- und Rechnungsdaten
+- Kundenkontakte mit Telefon, Mobilnummer und E-Mail
+- Rechnungsanschriften in getrennten Feldern für Straße, Hausnummer, Zusatz, Postleitzahl, Ort und Land
 
 ### Vorgänge
 
@@ -56,7 +59,7 @@ Reservierungen und Buchungen blockieren den Zeitraum. Angebote und stornierte Vo
 
 VermView führt zwei getrennte Protokolle:
 
-1. Ein fachliches Änderungsprotokoll dokumentiert wichtige Änderungen an Apartments, Kunden, Vorgängen, Rechnungen und Backups.
+1. Ein fachliches Änderungsprotokoll dokumentiert wichtige Änderungen an Apartments, Eigentümern, Kunden, Vorgängen, Rechnungen und Backups.
 2. Ein technisches Log dokumentiert Fehler und Diagnosedaten ohne unnötige personenbezogene Inhalte.
 
 ### Datensicherheit

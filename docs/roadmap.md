@@ -14,7 +14,8 @@
 - zentrale Konfiguration und Datenverzeichnisse
 - SQLite, SQLAlchemy und erste Alembic-Migration
 - Apartmentverwaltung
-- Kundenverwaltung
+- Eigentümerverwaltung und Apartmentzuordnung
+- Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
 - technisches Logging
 - fachliches Audit-Log
 - künstliche Demo-Daten

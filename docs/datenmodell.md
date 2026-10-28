@@ -4,6 +4,30 @@ Das Datenmodell wird mit SQLAlchemy abgebildet und über Alembic versioniert. Je
 
 ## Zentrale Tabellen
 
+### owners
+
+Eigentümer werden unabhängig von Apartments gepflegt, da eine Person oder Firma mehrere Apartments besitzen kann.
+
+| Feld | Zweck |
+|---|---|
+| id | interne ID |
+| owner_number | eindeutige Eigentümernummer |
+| owner_type | Privatperson oder Firma |
+| company_name | optionaler Firmenname |
+| first_name, last_name | Name bei Privatperson |
+| contact_person | optionaler Ansprechpartner |
+| email | E-Mail-Adresse |
+| phone | Telefonnummer |
+| mobile | Mobilnummer |
+| street, house_number | Straße und Hausnummer |
+| address_extra | optionaler Anschriftzusatz |
+| postal_code, city, country | Postleitzahl, Ort und Land |
+| notes | interne Notizen |
+| is_active | aktiv oder archiviert |
+| created_at, updated_at | Zeitstempel |
+
+In Version 1 besitzt jedes Apartment höchstens einen aktuellen Eigentümer. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern.
+
 ### apartments
 
 | Feld | Zweck |
@@ -11,6 +35,7 @@ Das Datenmodell wird mit SQLAlchemy abgebildet und über Alembic versioniert. Je
 | id | interne ID |
 | code | eindeutige Nummer oder Kurzbezeichnung |
 | name | Anzeigename |
+| owner_id | optionaler aktueller Eigentümer |
 | color | Farbe im Belegungskalender |
 | description | Beschreibung |
 | size_sqm | optionale Größe |
@@ -28,10 +53,15 @@ Apartments werden archiviert und nicht gelöscht, sobald Vorgänge mit ihnen ver
 | id | interne ID |
 | customer_number | eindeutige Kundennummer |
 | customer_type | Privatperson oder Firma |
-| company_name | Firmenname |
-| first_name, last_name | Ansprechpartner oder Privatkunde |
-| street, postal_code, city, country | Rechnungsanschrift |
-| email, phone | Kontaktdaten |
+| company_name | optionaler Firmenname |
+| first_name, last_name | Name des Privatkunden |
+| contact_person | optionaler Ansprechpartner bei Firmen |
+| email | E-Mail-Adresse |
+| phone | Telefonnummer |
+| mobile | Mobilnummer |
+| street, house_number | Straße und Hausnummer der Rechnungsanschrift |
+| address_extra | optionaler Anschriftzusatz |
+| postal_code, city, country | Postleitzahl, Ort und Land |
 | notes | interne Notizen |
 | is_active | aktiv oder archiviert |
 | created_at, updated_at | Zeitstempel |
@@ -122,4 +152,4 @@ Angebote und stornierte Vorgänge werden bei dieser Prüfung ignoriert. Die Prü
 
 ## Löschregeln
 
-Fachlich relevante Datensätze werden grundsätzlich archiviert oder storniert. Harte Löschungen sind nur bei irrtümlich angelegten, noch unreferenzierten Stammdaten vorgesehen und werden protokolliert.
+Fachlich relevante Datensätze werden grundsätzlich archiviert oder storniert. Eigentümer werden archiviert, wenn sie noch Apartments oder historischen Vorgängen zugeordnet sind. Harte Löschungen sind nur bei irrtümlich angelegten, noch unreferenzierten Stammdaten vorgesehen und werden protokolliert.
