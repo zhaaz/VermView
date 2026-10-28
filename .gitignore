@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtuelle Umgebungen
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build
+build/
+dist/
+*.spec
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Umgebungs- und lokale Konfiguration
+.env
+.env.*
+!.env.example
+config.local.*
+*.local.toml
+
+# VermView-Produktivdaten
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/
+backups/
+documents/
+invoices/
+offers/
+logs/
+diagnostics/
