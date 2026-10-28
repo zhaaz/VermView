@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, Float, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from vermview.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from vermview.models.owner import Owner
+
+
+class Apartment(TimestampMixin, Base):
+    __tablename__ = "apartments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150))
+    owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("owners.id", ondelete="RESTRICT"), index=True
+    )
+    color: Mapped[str] = mapped_column(String(7), default="#4F6BED")
+    description: Mapped[str | None] = mapped_column(Text)
+    size_sqm: Mapped[float | None] = mapped_column(Float)
+    equipment: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    owner: Mapped[Owner | None] = relationship(back_populates="apartments")
+

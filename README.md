@@ -2,38 +2,61 @@
 
 VermView ist eine lokale Windows-Anwendung zur Verwaltung eines Boardinghouses mit bis zu etwa 30 Apartments.
 
-Geplant sind:
+Der aktuelle Entwicklungsstand enthält:
 
-- Apartment-, Eigentümer- und Kundenverwaltung
-- grafische Belegungsübersicht
-- Angebote, Reservierungen, Buchungen und Sperrzeiten
-- Verfügbarkeits- und Konfliktprüfung
-- PDF-Rechnungen mit fortlaufenden Rechnungsnummern
-- Änderungsprotokoll und technisches Fehlerprotokoll
-- automatische, versionierte Backups
+- moderne PySide6-Hauptoberfläche mit vorbereiteter Navigation
+- lokale SQLite-Datenbank
+- versionierte Datenbankmigrationen mit Alembic
+- Grundtabellen für Eigentümer, Apartments, Kunden und Audit-Ereignisse
+- technische, rotierende Logdatei
 
-## Geplante Technik
+## Voraussetzungen
 
-- Python 3.12
-- PySide6 / Qt Widgets
-- SQLite
-- SQLAlchemy 2
-- Alembic
-- ReportLab oder HTML-basierter PDF-Export
-- pytest
-- PyInstaller
+- Python 3.12, 3.13 oder 3.14
+- Git
+- PyCharm oder eine andere Python-Entwicklungsumgebung
 
-## Projektstatus
+## Lokale Einrichtung
 
-Das Projekt befindet sich in der Konzeptphase. Die Dokumentation unter [docs](docs/) beschreibt den vereinbarten Umfang und die technische Grundlage.
+Im PyCharm-Terminal im Projektordner:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+Anschließend starten:
+
+```powershell
+python -m vermview
+```
+
+Alternativ kann in PyCharm eine Run-Konfiguration für das Modul `vermview` angelegt werden.
+
+## Entwicklungsdaten getrennt halten
+
+Ohne weitere Einstellung speichert VermView unter `Dokumente\VermView`. Für Entwicklung und Tests kann ein abweichender Ordner gesetzt werden:
+
+```powershell
+$env:VERMVIEW_DATA_DIR="$PWD\.local-data"
+python -m vermview
+```
+
+`.local-data` wird nicht in Git aufgenommen.
+
+## Tests
+
+```powershell
+pytest
+```
+
+## Dokumentation
+
+Die Dokumentation unter [docs](docs/) beschreibt den vereinbarten Umfang, das Datenmodell und die Roadmap.
 
 ## Wichtiger Datenschutzhinweis
 
-Produktive Daten gehören niemals in Git. Insbesondere dürfen folgende Dateien nicht committed werden:
+Produktive Daten gehören niemals in Git. Insbesondere dürfen Datenbanken, Backups, Rechnungen, Angebote, Kundendokumente, Laufzeitprotokolle und lokale Konfigurationen nicht committed werden.
 
-- SQLite-Datenbanken
-- Backups
-- Rechnungen und Angebote
-- Kundendokumente
-- Protokolle mit Laufzeitdaten
-- lokale Konfigurations- und Zugangsdaten

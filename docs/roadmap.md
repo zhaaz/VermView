@@ -6,19 +6,19 @@
 - [x] erstes Datenmodell festlegen
 - [x] Bedien- und Sicherheitskonzept festlegen
 - [ ] offene Fachentscheidungen prüfen
-- [ ] Python-Projekt, Qualitätssicherung und Tests einrichten
+- [x] Python-Projekt, Qualitätssicherung und Tests einrichten
 
 ## Phase 1 – Lauffähiger Kern
 
-- Hauptfenster und modernes Grunddesign
-- zentrale Konfiguration und Datenverzeichnisse
-- SQLite, SQLAlchemy und erste Alembic-Migration
-- Apartmentverwaltung
-- Eigentümerverwaltung und Apartmentzuordnung
-- Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
-- technisches Logging
-- fachliches Audit-Log
-- künstliche Demo-Daten
+- [x] Hauptfenster und modernes Grunddesign
+- [x] zentrale Konfiguration und Datenverzeichnisse
+- [x] SQLite, SQLAlchemy und erste Alembic-Migration
+- [ ] Apartmentverwaltung
+- [ ] Eigentümerverwaltung und Apartmentzuordnung
+- [ ] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
+- [x] technisches Logging
+- [x] fachliche Audit-Log-Datenstruktur
+- [ ] künstliche Demo-Daten
 
 **Abnahme:** Anwendung startet in PyCharm, Daten bleiben nach Neustart erhalten, Stammdaten lassen sich sicher bearbeiten und archivieren.
 
