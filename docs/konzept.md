@@ -39,7 +39,7 @@ Ein Vorgang enthält mindestens Apartment, Zeitraum, Kunde, vereinbarten Gesamtp
 
 ### Zeitlogik
 
-Anreise ist einschließlich, Abreise ausschließlich. Eine Buchung vom 3. bis 5. Februar belegt die Nächte 3./4. und 4./5. Februar. Das Apartment darf am 5. Februar erneut belegt werden.
+Anreise- und Abreisetag sind einschließlich. Eine Buchung vom 3. bis 5. Dezember blockiert den 3., 4. und 5. Dezember vollständig. Das Apartment darf erst ab dem 6. Dezember erneut belegt werden. Diese Regel kann später als konfigurierbare Übergabe- oder Reinigungspufferregel erweitert werden.
 
 Reservierungen und Buchungen blockieren den Zeitraum. Angebote und stornierte Vorgänge blockieren ihn nicht. Sperrzeiten blockieren ihn immer. Konflikte müssen vor dem Speichern geprüft werden.
 

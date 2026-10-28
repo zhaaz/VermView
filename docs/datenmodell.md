@@ -78,7 +78,7 @@ Diese Tabelle bildet Angebote, Reservierungen, Buchungen und abgeschlossene oder
 | customer_id | Vertragspartner/Rechnungsempfänger |
 | status | offer, reserved, booked, completed oder cancelled |
 | arrival_date | erster belegter Tag |
-| departure_date | erster wieder freier Tag |
+| departure_date | letzter vollständig blockierter Tag (einschließlich) |
 | total_net | vereinbarter Nettobetrag |
 | tax_rate | bei Erstellung verwendeter Steuersatz |
 | total_gross | vereinbarter Bruttobetrag |
@@ -97,7 +97,7 @@ Beträge werden als Dezimalwerte und niemals als Gleitkommazahlen gespeichert.
 |---|---|
 | id | interne ID |
 | apartment_id | gesperrtes Apartment |
-| start_date, end_date | Zeitraum, Ende ausschließlich |
+| start_date, end_date | vollständig blockierter Zeitraum, beide Tage einschließlich |
 | reason | Reinigung, Reparatur, Eigennutzung oder Sonstiges |
 | notes | interne Notiz |
 | created_at, updated_at | Zeitstempel |
@@ -146,9 +146,9 @@ Audit-Einträge werden über die normale Oberfläche nicht geändert oder gelös
 
 Zwei blockierende Zeiträume überschneiden sich, wenn:
 
-`existing.start < new.end AND existing.end > new.start`
+`existing.start <= new.end AND existing.end >= new.start`
 
-Angebote und stornierte Vorgänge werden bei dieser Prüfung ignoriert. Die Prüfung erfolgt in der Fachlogik und erneut innerhalb der Speichertransaktion.
+Anreise- und Abreisetag gelten beide als blockiert. Eine Folgebuchung darf daher frühestens am Kalendertag nach der Abreise beginnen. Angebote und stornierte Vorgänge werden bei dieser Prüfung ignoriert. Die Prüfung erfolgt in der Fachlogik und erneut innerhalb der Speichertransaktion.
 
 ## Löschregeln
 
