@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import sys
 
+from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from vermview.database import create_database_engine, run_migrations
@@ -19,8 +20,18 @@ def main() -> int:
     application.setStyleSheet(APP_STYLESHEET)
 
     paths = resolve_app_paths()
+    instance_lock: QLockFile | None = None
     try:
         paths.create()
+        instance_lock = QLockFile(str(paths.root / ".vermview.lock"))
+        if not instance_lock.tryLock(100):
+            QMessageBox.information(
+                None,
+                "VermView läuft bereits",
+                "VermView ist bereits geöffnet. Bitte verwende das vorhandene Fenster.",
+            )
+            return 0
+
         configure_logging(paths.logs)
         run_migrations(paths.database)
         engine = create_database_engine(paths.database)
@@ -35,9 +46,13 @@ def main() -> int:
         )
         return 1
 
-    window = MainWindow(paths.database)
-    window.show()
-    return application.exec()
+    try:
+        window = MainWindow(paths.database)
+        window.show()
+        return application.exec()
+    finally:
+        if instance_lock is not None:
+            instance_lock.unlock()
 
 
 if __name__ == "__main__":

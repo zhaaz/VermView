@@ -32,6 +32,10 @@ def run_migrations_online() -> None:
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()
+        # SQLite DDL is treated as non-transactional by Alembic. With
+        # SQLAlchemy 2 the update of alembic_version still starts an implicit
+        # transaction, which must be committed explicitly.
+        connection.commit()
 
 
 if context.is_offline_mode():
