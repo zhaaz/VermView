@@ -1,0 +1,78 @@
+# Roadmap
+
+## Phase 0 – Konzept und Projektgrundlage
+
+- [x] fachlichen Umfang festlegen
+- [x] erstes Datenmodell festlegen
+- [x] Bedien- und Sicherheitskonzept festlegen
+- [ ] offene Fachentscheidungen prüfen
+- [ ] Python-Projekt, Qualitätssicherung und Tests einrichten
+
+## Phase 1 – Lauffähiger Kern
+
+- Hauptfenster und modernes Grunddesign
+- zentrale Konfiguration und Datenverzeichnisse
+- SQLite, SQLAlchemy und erste Alembic-Migration
+- Apartmentverwaltung
+- Kundenverwaltung
+- technisches Logging
+- fachliches Audit-Log
+- künstliche Demo-Daten
+
+**Abnahme:** Anwendung startet in PyCharm, Daten bleiben nach Neustart erhalten, Stammdaten lassen sich sicher bearbeiten und archivieren.
+
+## Phase 2 – Belegung und Vorgänge
+
+- Angebote, Reservierungen und Buchungen
+- Sperrzeiten
+- Datums- und Konfliktprüfung
+- erste Tagesraster-Belegungsansicht
+- Vorgang per Klick öffnen
+- Historie im Vorgangsdialog
+- einfache Verfügbarkeitsprüfung
+
+**Abnahme:** Doppelbelegungen werden verhindert und die Kalenderansicht stimmt mit den gespeicherten Daten überein.
+
+## Phase 3 – Dokumente und Rechnungen
+
+- Vermieter-Stammdaten
+- Basis-Rechnungsvorlage
+- transaktionssichere Rechnungsnummern
+- PDF-Erzeugung und unveränderlicher Snapshot
+- Angebots-PDF
+- Zahlungsstatus ohne Buchhaltungsfunktion
+
+**Abnahme:** Eine ausgestellte Rechnung ist reproduzierbar, eindeutig nummeriert und wird durch spätere Stammdatenänderungen nicht verändert.
+
+## Phase 4 – Backup und Stabilisierung
+
+- manuelle und automatische Backups
+- Manifest und Prüfsummen
+- geprüfte Wiederherstellung
+- Diagnosebericht
+- Fehlerfälle und Wiederanlauf testen
+- automatisierte Fachlogiktests
+
+**Abnahme:** Gesicherte Testdaten können nachweislich vollständig wiederhergestellt werden.
+
+## Phase 5 – Bedienkomfort und Auslieferung
+
+- Dashboard
+- Tages-, Wochen- und Monatsnavigation
+- Filter und Suche
+- Oberflächenpolitur und Tastaturbedienung
+- PyInstaller-Build
+- Installation und Updatekonzept
+- Anwenderdokumentation
+
+**Abnahme:** VermView lässt sich auf einem sauberen Windows-Testsystem installieren und mit einer Testdatenbank bedienen.
+
+## Spätere Erweiterungen
+
+- geschützter Webviewer mit rein lesendem Zugriff
+- Mehrbenutzerbetrieb mit zentraler PostgreSQL-Datenbank
+- Dokumentenablage
+- Erinnerungen und Wiedervorlagen
+- Auslastungs- und Umsatzstatistiken
+- konfigurierbare Preisregeln
+- DATEV- oder andere Exporte
