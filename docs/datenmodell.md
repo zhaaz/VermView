@@ -172,6 +172,12 @@ Zwei blockierende Zeiträume überschneiden sich, wenn:
 
 Anreise- und Abreisetag gelten beide als blockiert. Eine Folgebuchung darf daher frühestens am Kalendertag nach der Abreise beginnen. Angebote und stornierte Vorgänge werden bei dieser Prüfung ignoriert. Die Prüfung erfolgt in der Fachlogik und erneut innerhalb der Speichertransaktion.
 
-## Löschregeln
+## Archivierungs- und Löschregeln
 
-Fachlich relevante Datensätze werden grundsätzlich archiviert oder storniert. Eigentümer werden archiviert, wenn sie noch Apartments oder historischen Vorgängen zugeordnet sind. Harte Löschungen sind nur bei irrtümlich angelegten, noch unreferenzierten Stammdaten vorgesehen und werden protokolliert.
+Archivierte Stammdaten können reaktiviert werden. Ein Apartment kann nur reaktiviert werden, wenn sein zugeordnetes Objekt und sein Eigentümer aktiv sind.
+
+Fachlich verwendete Datensätze werden grundsätzlich archiviert oder storniert. Harte Löschungen sind nur bei irrtümlich angelegten, noch unreferenzierten Stammdaten vorgesehen und werden protokolliert:
+
+- Eigentümer dürfen nur ohne zugeordnete aktive oder archivierte Apartments gelöscht werden.
+- Objekte dürfen nur ohne zugeordnete aktive oder archivierte Apartments gelöscht werden.
+- Apartments dürfen nur gelöscht werden, solange keine Vorgänge, Sperrzeiten oder Rechnungen darauf verweisen.

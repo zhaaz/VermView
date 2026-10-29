@@ -109,6 +109,53 @@ class OwnerService:
                 changes={"is_active": {"old": True, "new": False}},
             )
 
+    def reactivate_owner(self, owner_id: int) -> None:
+        with self._session_factory.begin() as session:
+            owner = session.get(Owner, owner_id)
+            if owner is None:
+                raise LookupError("Der Eigentümer wurde nicht gefunden.")
+            if owner.is_active:
+                return
+            owner.is_active = True
+            self._add_audit(
+                session,
+                action="reactivated",
+                owner=owner,
+                summary=f"Eigentümer {owner.owner_number} reaktiviert",
+                changes={"is_active": {"old": False, "new": True}},
+            )
+
+    def delete_owner(self, owner_id: int) -> None:
+        with self._session_factory.begin() as session:
+            owner = session.get(Owner, owner_id)
+            if owner is None:
+                raise LookupError("Der Eigentümer wurde nicht gefunden.")
+            assigned_apartment = session.scalar(
+                select(Apartment.id).where(Apartment.owner_id == owner_id).limit(1)
+            )
+            if assigned_apartment is not None:
+                raise ValueError(
+                    "Der Eigentümer ist noch einem Apartment zugeordnet und kann nicht gelöscht "
+                    "werden. Archivierte Apartments müssen ebenfalls berücksichtigt werden."
+                )
+            owner_number = owner.owner_number
+            owner_name = owner.display_name
+            session.delete(owner)
+            session.add(
+                AuditEvent(
+                    category="owner",
+                    action="deleted",
+                    entity_type="owner",
+                    entity_id=owner_id,
+                    summary=f"Eigentümer {owner_number} endgültig gelöscht",
+                    changes_json=json.dumps(
+                        {"owner_number": owner_number, "display_name": owner_name},
+                        ensure_ascii=False,
+                    ),
+                    app_version=__version__,
+                )
+            )
+
     @staticmethod
     def _next_owner_number(session: Session) -> str:
         numbers = session.scalars(select(Owner.owner_number)).all()

@@ -51,10 +51,14 @@ class PropertyPage(QWidget):
         self.new_button.setProperty("primary", True)
         self.edit_button = QPushButton("Bearbeiten")
         self.archive_button = QPushButton("Archivieren")
+        self.reactivate_button = QPushButton("Reaktivieren")
+        self.delete_button = QPushButton("Endgültig löschen")
         toolbar.addWidget(self.search, 1)
         toolbar.addWidget(self.show_archived)
         toolbar.addWidget(self.edit_button)
         toolbar.addWidget(self.archive_button)
+        toolbar.addWidget(self.reactivate_button)
+        toolbar.addWidget(self.delete_button)
         toolbar.addWidget(self.new_button)
         layout.addLayout(toolbar)
 
@@ -83,6 +87,8 @@ class PropertyPage(QWidget):
         self.new_button.clicked.connect(self._create_property)
         self.edit_button.clicked.connect(self._edit_property)
         self.archive_button.clicked.connect(self._archive_property)
+        self.reactivate_button.clicked.connect(self._reactivate_property)
+        self.delete_button.clicked.connect(self._delete_property)
         self.table.itemDoubleClicked.connect(lambda _item: self._edit_property())
         self.table.itemSelectionChanged.connect(self._update_actions)
         self._update_actions()
@@ -133,9 +139,15 @@ class PropertyPage(QWidget):
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
     def _update_actions(self) -> None:
-        selected = self._selected_id() is not None
+        property_id = self._selected_id()
+        property_item = next(
+            (item for item in self._properties if item.id == property_id), None
+        )
+        selected = property_item is not None
         self.edit_button.setEnabled(selected)
-        self.archive_button.setEnabled(selected)
+        self.archive_button.setEnabled(bool(property_item and property_item.is_active))
+        self.reactivate_button.setEnabled(bool(property_item and not property_item.is_active))
+        self.delete_button.setEnabled(selected)
 
     def _create_property(self) -> None:
         dialog = PropertyDialog(parent=self)
@@ -179,3 +191,35 @@ class PropertyPage(QWidget):
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Archivieren fehlgeschlagen", str(error))
+
+    def _reactivate_property(self) -> None:
+        property_id = self._selected_id()
+        if property_id is None:
+            return
+        try:
+            self.service.reactivate_property(property_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Reaktivieren fehlgeschlagen", str(error))
+
+    def _delete_property(self) -> None:
+        property_id = self._selected_id()
+        if property_id is None:
+            return
+        if (
+            QMessageBox.warning(
+                self,
+                "Objekt endgültig löschen",
+                "Das Objekt wird dauerhaft gelöscht. Dies ist nur möglich, wenn es keine aktiven "
+                "oder archivierten Apartments enthält. Wirklich fortfahren?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            self.service.delete_property(property_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Löschen fehlgeschlagen", str(error))

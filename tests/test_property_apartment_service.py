@@ -90,6 +90,10 @@ def test_property_apartment_assignments_and_archiving_rules(tmp_path) -> None:
         owner_service.archive_owner(second_owner.id)
     with pytest.raises(ValueError, match="aktive Apartments"):
         property_service.archive_property(property_item.id)
+    with pytest.raises(ValueError, match="Apartment zugeordnet"):
+        owner_service.delete_owner(second_owner.id)
+    with pytest.raises(ValueError, match="enthält noch Apartments"):
+        property_service.delete_property(property_item.id)
 
     apartment_service.archive_apartment(apartment.id)
     owner_service.archive_owner(second_owner.id)
@@ -97,11 +101,29 @@ def test_property_apartment_assignments_and_archiving_rules(tmp_path) -> None:
 
     assert apartment_service.list_apartments() == []
     assert property_service.list_properties() == []
+
+    with pytest.raises(ValueError, match="Eigentümer muss"):
+        apartment_service.reactivate_apartment(apartment.id)
+    owner_service.reactivate_owner(second_owner.id)
+    with pytest.raises(ValueError, match="Objekt muss"):
+        apartment_service.reactivate_apartment(apartment.id)
+    property_service.reactivate_property(property_item.id)
+    apartment_service.reactivate_apartment(apartment.id)
+    assert apartment_service.list_apartments()[0].is_active is True
+
+    apartment_service.archive_apartment(apartment.id)
+    apartment_service.delete_apartment(apartment.id)
+    owner_service.delete_owner(second_owner.id)
+    property_service.delete_property(property_item.id)
+
+    assert apartment_service.list_apartments(include_archived=True) == []
+    assert property_service.list_properties(include_archived=True) == []
+    assert owner_service.get_owner(second_owner.id) is None
     with session_factory() as session:
         categories = set(session.scalars(select(AuditEvent.category)))
         audit_count = session.scalar(select(func.count()).select_from(AuditEvent))
     assert categories == {"apartment", "owner", "property"}
-    assert audit_count == 8
+    assert audit_count == 15
 
 
 def test_apartment_requires_active_owner_and_property(tmp_path) -> None:

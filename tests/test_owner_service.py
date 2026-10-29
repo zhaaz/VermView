@@ -25,7 +25,7 @@ def owner_data(last_name: str = "Mustermann") -> OwnerData:
     )
 
 
-def test_owner_create_update_and_archive(tmp_path) -> None:
+def test_owner_create_update_archive_reactivate_and_delete(tmp_path) -> None:
     database_path = tmp_path / "owners.db"
     run_migrations(database_path)
     engine = create_database_engine(database_path)
@@ -43,6 +43,12 @@ def test_owner_create_update_and_archive(tmp_path) -> None:
     assert service.list_owners() == []
     assert len(service.list_owners(include_archived=True)) == 1
 
+    service.reactivate_owner(owner.id)
+    assert [item.display_name for item in service.list_owners()] == ["Max Musterfrau"]
+
+    service.delete_owner(owner.id)
+    assert service.list_owners(include_archived=True) == []
+
     with session_factory() as session:
         audit_count = session.scalar(select(func.count()).select_from(AuditEvent))
-    assert audit_count == 3
+    assert audit_count == 5

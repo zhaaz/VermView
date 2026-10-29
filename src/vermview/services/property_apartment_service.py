@@ -115,6 +115,48 @@ class PropertyService:
                 changes={"is_active": {"old": True, "new": False}},
             )
 
+    def reactivate_property(self, property_id: int) -> None:
+        with self._session_factory.begin() as session:
+            property_item = session.get(Property, property_id)
+            if property_item is None:
+                raise LookupError("Das Objekt wurde nicht gefunden.")
+            if property_item.is_active:
+                return
+            property_item.is_active = True
+            _add_audit(
+                session,
+                category="property",
+                action="reactivated",
+                entity_id=property_item.id,
+                summary=f"Objekt {property_item.code} reaktiviert",
+                changes={"is_active": {"old": False, "new": True}},
+            )
+
+    def delete_property(self, property_id: int) -> None:
+        with self._session_factory.begin() as session:
+            property_item = session.get(Property, property_id)
+            if property_item is None:
+                raise LookupError("Das Objekt wurde nicht gefunden.")
+            assigned_apartment = session.scalar(
+                select(Apartment.id).where(Apartment.property_id == property_id).limit(1)
+            )
+            if assigned_apartment is not None:
+                raise ValueError(
+                    "Das Objekt enthält noch Apartments und kann nicht gelöscht werden. "
+                    "Archivierte Apartments müssen ebenfalls berücksichtigt werden."
+                )
+            code = property_item.code
+            name = property_item.name
+            session.delete(property_item)
+            _add_audit(
+                session,
+                category="property",
+                action="deleted",
+                entity_id=property_id,
+                summary=f"Objekt {code} endgültig gelöscht",
+                changes={"code": code, "name": name},
+            )
+
     @staticmethod
     def _ensure_unique_code(
         session: Session, code: str, *, exclude_id: int | None = None
@@ -202,6 +244,50 @@ class ApartmentService:
                 entity_id=apartment.id,
                 summary=f"Apartment {apartment.code} archiviert",
                 changes={"is_active": {"old": True, "new": False}},
+            )
+
+    def reactivate_apartment(self, apartment_id: int) -> None:
+        with self._session_factory.begin() as session:
+            apartment = session.get(Apartment, apartment_id)
+            if apartment is None:
+                raise LookupError("Das Apartment wurde nicht gefunden.")
+            if apartment.is_active:
+                return
+            owner = session.get(Owner, apartment.owner_id)
+            if owner is None or not owner.is_active:
+                raise ValueError(
+                    "Der zugeordnete Eigentümer muss vor dem Apartment reaktiviert werden."
+                )
+            property_item = session.get(Property, apartment.property_id)
+            if property_item is None or not property_item.is_active:
+                raise ValueError(
+                    "Das zugeordnete Objekt muss vor dem Apartment reaktiviert werden."
+                )
+            apartment.is_active = True
+            _add_audit(
+                session,
+                category="apartment",
+                action="reactivated",
+                entity_id=apartment.id,
+                summary=f"Apartment {apartment.code} reaktiviert",
+                changes={"is_active": {"old": False, "new": True}},
+            )
+
+    def delete_apartment(self, apartment_id: int) -> None:
+        with self._session_factory.begin() as session:
+            apartment = session.get(Apartment, apartment_id)
+            if apartment is None:
+                raise LookupError("Das Apartment wurde nicht gefunden.")
+            code = apartment.code
+            name = apartment.name
+            session.delete(apartment)
+            _add_audit(
+                session,
+                category="apartment",
+                action="deleted",
+                entity_id=apartment_id,
+                summary=f"Apartment {code} endgültig gelöscht",
+                changes={"code": code, "name": name},
             )
 
     @staticmethod

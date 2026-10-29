@@ -49,10 +49,14 @@ class OwnerPage(QWidget):
         self.new_button.setProperty("primary", True)
         self.edit_button = QPushButton("Bearbeiten")
         self.archive_button = QPushButton("Archivieren")
+        self.reactivate_button = QPushButton("Reaktivieren")
+        self.delete_button = QPushButton("Endgültig löschen")
         toolbar.addWidget(self.search, 1)
         toolbar.addWidget(self.show_archived)
         toolbar.addWidget(self.edit_button)
         toolbar.addWidget(self.archive_button)
+        toolbar.addWidget(self.reactivate_button)
+        toolbar.addWidget(self.delete_button)
         toolbar.addWidget(self.new_button)
         layout.addLayout(toolbar)
 
@@ -84,6 +88,8 @@ class OwnerPage(QWidget):
         self.new_button.clicked.connect(self._create_owner)
         self.edit_button.clicked.connect(self._edit_owner)
         self.archive_button.clicked.connect(self._archive_owner)
+        self.reactivate_button.clicked.connect(self._reactivate_owner)
+        self.delete_button.clicked.connect(self._delete_owner)
         self.table.itemDoubleClicked.connect(lambda _item: self._edit_owner())
         self.table.itemSelectionChanged.connect(self._update_actions)
         self._update_actions()
@@ -139,9 +145,13 @@ class OwnerPage(QWidget):
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
     def _update_actions(self) -> None:
-        selected = self._selected_owner_id() is not None
+        owner_id = self._selected_owner_id()
+        owner = next((item for item in self._owners if item.id == owner_id), None)
+        selected = owner is not None
         self.edit_button.setEnabled(selected)
-        self.archive_button.setEnabled(selected)
+        self.archive_button.setEnabled(bool(owner and owner.is_active))
+        self.reactivate_button.setEnabled(bool(owner and not owner.is_active))
+        self.delete_button.setEnabled(selected)
 
     def _create_owner(self) -> None:
         dialog = OwnerDialog(parent=self)
@@ -187,4 +197,36 @@ class OwnerPage(QWidget):
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Archivieren fehlgeschlagen", str(error))
+
+    def _reactivate_owner(self) -> None:
+        owner_id = self._selected_owner_id()
+        if owner_id is None:
+            return
+        try:
+            self.service.reactivate_owner(owner_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Reaktivieren fehlgeschlagen", str(error))
+
+    def _delete_owner(self) -> None:
+        owner_id = self._selected_owner_id()
+        if owner_id is None:
+            return
+        if (
+            QMessageBox.warning(
+                self,
+                "Eigentümer endgültig löschen",
+                "Der Eigentümer wird dauerhaft gelöscht. Dies ist nur möglich, wenn kein aktives "
+                "oder archiviertes Apartment zugeordnet ist. Wirklich fortfahren?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            self.service.delete_owner(owner_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Löschen fehlgeschlagen", str(error))
 

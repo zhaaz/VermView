@@ -50,6 +50,8 @@ Apartment-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 - Speichern nur bei gültigen Daten
 - Warnung bei ungespeicherten Änderungen
 - Historie eines Vorgangs in einem eigenen Reiter
+- archivierte Stammdaten gezielt anzeigen und reaktivieren
+- endgültiges Löschen nur nach deutlicher Bestätigung und bei unbenutzten Datensätzen
 
 ## Verfügbarkeitsprüfung
 
