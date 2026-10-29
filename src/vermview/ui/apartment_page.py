@@ -1,0 +1,201 @@
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from sqlalchemy.orm import Session, sessionmaker
+
+from vermview.models import Apartment
+from vermview.services.owner_service import OwnerService
+from vermview.services.property_apartment_service import ApartmentService, PropertyService
+from vermview.ui.apartment_dialog import ApartmentDialog
+
+
+class ApartmentPage(QWidget):
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        super().__init__()
+        self.service = ApartmentService(session_factory)
+        self.owner_service = OwnerService(session_factory)
+        self.property_service = PropertyService(session_factory)
+        self._apartments: list[Apartment] = []
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 30, 36, 36)
+        layout.setSpacing(14)
+        layout.addWidget(QLabel("Apartments", objectName="PageTitle"))
+        layout.addWidget(
+            QLabel(
+                "Vermietbare Einheiten, Objekte und Eigentümer zuordnen",
+                objectName="PageSubtitle",
+            )
+        )
+
+        toolbar = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Apartment suchen …")
+        self.search.setClearButtonEnabled(True)
+        self.show_archived = QCheckBox("Archivierte anzeigen")
+        self.new_button = QPushButton("+ Neues Apartment")
+        self.new_button.setProperty("primary", True)
+        self.edit_button = QPushButton("Bearbeiten")
+        self.archive_button = QPushButton("Archivieren")
+        toolbar.addWidget(self.search, 1)
+        toolbar.addWidget(self.show_archived)
+        toolbar.addWidget(self.edit_button)
+        toolbar.addWidget(self.archive_button)
+        toolbar.addWidget(self.new_button)
+        layout.addLayout(toolbar)
+
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(
+            ["Code", "Name", "Objekt", "Eigentümer", "Größe", "Farbe", "Status"]
+        )
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setVisible(False)
+        header = self.table.horizontalHeader()
+        for column in (0, 4, 5, 6):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        for column in (1, 2, 3):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(self.table, 1)
+
+        self.empty_label = QLabel("Noch keine Apartments vorhanden.")
+        self.empty_label.setObjectName("MutedText")
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.empty_label)
+
+        self.search.textChanged.connect(self._apply_filter)
+        self.show_archived.toggled.connect(self.refresh)
+        self.new_button.clicked.connect(self._create_apartment)
+        self.edit_button.clicked.connect(self._edit_apartment)
+        self.archive_button.clicked.connect(self._archive_apartment)
+        self.table.itemDoubleClicked.connect(lambda _item: self._edit_apartment())
+        self.table.itemSelectionChanged.connect(self._update_actions)
+        self._update_actions()
+
+    def refresh(self) -> None:
+        self._apartments = self.service.list_apartments(
+            include_archived=self.show_archived.isChecked()
+        )
+        self.table.setRowCount(len(self._apartments))
+        for row, apartment in enumerate(self._apartments):
+            values = (
+                apartment.code,
+                apartment.name,
+                apartment.property.name,
+                apartment.owner.display_name,
+                f"{apartment.size_sqm:g} m²" if apartment.size_sqm is not None else "",
+                apartment.color,
+                "Aktiv" if apartment.is_active else "Archiviert",
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, apartment.id)
+                if column == 5:
+                    item.setBackground(Qt.GlobalColor.transparent)
+                    item.setForeground(Qt.GlobalColor.black)
+                self.table.setItem(row, column, item)
+        self._apply_filter()
+        self._update_actions()
+
+    def _apply_filter(self) -> None:
+        needle = self.search.text().strip().casefold()
+        visible_rows = 0
+        for row, apartment in enumerate(self._apartments):
+            haystack = " ".join(
+                (
+                    apartment.code,
+                    apartment.name,
+                    apartment.property.name,
+                    apartment.owner.display_name,
+                )
+            ).casefold()
+            hidden = bool(needle and needle not in haystack)
+            self.table.setRowHidden(row, hidden)
+            if not hidden:
+                visible_rows += 1
+        self.empty_label.setVisible(visible_rows == 0)
+
+    def _selected_id(self) -> int | None:
+        row = self.table.currentRow()
+        item = self.table.item(row, 0) if row >= 0 else None
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _update_actions(self) -> None:
+        selected = self._selected_id() is not None
+        self.edit_button.setEnabled(selected)
+        self.archive_button.setEnabled(selected)
+
+    def _active_assignments(self):
+        return self.owner_service.list_owners(), self.property_service.list_properties()
+
+    def _create_apartment(self) -> None:
+        owners, properties = self._active_assignments()
+        if not owners or not properties:
+            QMessageBox.information(
+                self,
+                "Stammdaten fehlen",
+                "Bitte zuerst mindestens einen aktiven Eigentümer und ein aktives Objekt anlegen.",
+            )
+            return
+        dialog = ApartmentDialog(owners, properties, parent=self)
+        if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
+            try:
+                self.service.create_apartment(dialog.apartment_data())
+                self.refresh()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _edit_apartment(self) -> None:
+        apartment_id = self._selected_id()
+        if apartment_id is None:
+            return
+        apartment = self.service.get_apartment(apartment_id)
+        if apartment is None:
+            QMessageBox.warning(self, "Nicht gefunden", "Das Apartment existiert nicht mehr.")
+            self.refresh()
+            return
+        owners, properties = self._active_assignments()
+        dialog = ApartmentDialog(owners, properties, apartment, self)
+        if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
+            try:
+                self.service.update_apartment(apartment_id, dialog.apartment_data())
+                self.refresh()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _archive_apartment(self) -> None:
+        apartment_id = self._selected_id()
+        if apartment_id is None:
+            return
+        if (
+            QMessageBox.question(
+                self, "Apartment archivieren", "Soll das ausgewählte Apartment archiviert werden?"
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            self.service.archive_apartment(apartment_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Archivieren fehlgeschlagen", str(error))

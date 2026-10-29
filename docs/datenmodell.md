@@ -26,7 +26,7 @@ Eigentümer werden unabhängig von Apartments gepflegt, da eine Person oder Firm
 | is_active | aktiv oder archiviert |
 | created_at, updated_at | Zeitstempel |
 
-In Version 1 besitzt jedes Apartment höchstens einen aktuellen Eigentümer. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern.
+In Version 1 besitzt jedes Apartment genau einen aktuellen Eigentümer. Die Zuordnung kann geändert werden. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern. Ein Eigentümer, der noch einem aktiven Apartment zugeordnet ist, kann nicht archiviert werden.
 
 ### properties
 
@@ -52,7 +52,7 @@ Objekte/Standorte werden getrennt von Apartments gepflegt, weil mehrere Apartmen
 | id | interne ID |
 | code | eindeutige Nummer oder Kurzbezeichnung |
 | name | Anzeigename |
-| owner_id | optionaler aktueller Eigentümer |
+| owner_id | verpflichtender aktueller Eigentümer |
 | property_id | zugehöriges Objekt/Standort |
 | color | Farbe im Belegungskalender |
 | description | Beschreibung |
@@ -63,6 +63,7 @@ Objekte/Standorte werden getrennt von Apartments gepflegt, weil mehrere Apartmen
 | created_at, updated_at | Zeitstempel |
 
 Apartments werden archiviert und nicht gelöscht, sobald Vorgänge mit ihnen verbunden sind.
+Jedes Apartment muss außerdem einem aktiven Objekt zugeordnet sein. Objekte mit aktiven Apartments können nicht archiviert werden.
 
 ### customers
 

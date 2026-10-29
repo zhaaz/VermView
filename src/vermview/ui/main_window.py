@@ -19,14 +19,16 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
+from vermview.ui.apartment_page import ApartmentPage
 from vermview.ui.owner_page import OwnerPage
-
+from vermview.ui.property_page import PropertyPage
 
 PAGES: tuple[tuple[str, str], ...] = (
     ("Übersicht", "Aktueller Stand und wichtige Hinweise"),
     ("Belegung", "Kalender und Apartmentbelegung"),
     ("Vorgänge", "Angebote, Reservierungen und Buchungen"),
     ("Kunden", "Kontakt- und Rechnungsdaten"),
+    ("Objekte", "Standorte, Anschriften und Gastinformationen"),
     ("Apartments", "Apartments und Stammdaten"),
     ("Eigentümer", "Eigentümer und Apartmentzuordnung"),
     ("Rechnungen", "Rechnungsübersicht und PDF-Ausgabe"),
@@ -56,14 +58,20 @@ class MainWindow(QMainWindow):
         sidebar, buttons = self._create_sidebar()
         self.pages = QStackedWidget()
         for index, (title, subtitle) in enumerate(PAGES):
-            if title == "Eigentümer":
+            if title == "Objekte":
+                page = PropertyPage(self.session_factory)
+            elif title == "Apartments":
+                page = ApartmentPage(self.session_factory)
+            elif title == "Eigentümer":
                 page = OwnerPage(self.session_factory)
             else:
                 page = self._create_page(title, subtitle, is_overview=index == 0)
             self.pages.addWidget(page)
 
         for index, button in enumerate(buttons):
-            button.clicked.connect(lambda checked=False, page=index: self.pages.setCurrentIndex(page))
+            button.clicked.connect(
+                lambda checked=False, page=index: self.pages.setCurrentIndex(page)
+            )
 
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)

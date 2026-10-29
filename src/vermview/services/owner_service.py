@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
-from vermview.models import AuditEvent, Owner
+from vermview.models import Apartment, AuditEvent, Owner
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +90,16 @@ class OwnerService:
                 raise LookupError("Der Eigentümer wurde nicht gefunden.")
             if not owner.is_active:
                 return
+            assigned_apartment = session.scalar(
+                select(Apartment.id)
+                .where(Apartment.owner_id == owner_id, Apartment.is_active.is_(True))
+                .limit(1)
+            )
+            if assigned_apartment is not None:
+                raise ValueError(
+                    "Der Eigentümer ist noch einem aktiven Apartment zugeordnet und kann nicht "
+                    "archiviert werden."
+                )
             owner.is_active = False
             self._add_audit(
                 session,

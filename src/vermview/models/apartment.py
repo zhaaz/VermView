@@ -9,6 +9,7 @@ from vermview.models.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
     from vermview.models.owner import Owner
+    from vermview.models.property import Property
 
 
 class Apartment(TimestampMixin, Base):
@@ -17,8 +18,9 @@ class Apartment(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(150))
-    owner_id: Mapped[int | None] = mapped_column(
-        ForeignKey("owners.id", ondelete="RESTRICT"), index=True
+    owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id", ondelete="RESTRICT"), index=True)
+    property_id: Mapped[int] = mapped_column(
+        ForeignKey("properties.id", ondelete="RESTRICT"), index=True
     )
     color: Mapped[str] = mapped_column(String(7), default="#4F6BED")
     description: Mapped[str | None] = mapped_column(Text)
@@ -27,5 +29,6 @@ class Apartment(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    owner: Mapped[Owner | None] = relationship(back_populates="apartments")
+    owner: Mapped[Owner] = relationship(back_populates="apartments")
+    property: Mapped[Property] = relationship(back_populates="apartments")
 

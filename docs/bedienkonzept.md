@@ -19,11 +19,12 @@ Geplante Navigation:
 2. Belegung
 3. Vorgänge
 4. Kunden
-5. Apartments
-6. Eigentümer
-7. Rechnungen
-8. Auswertungen
-9. Verwaltung
+5. Objekte
+6. Apartments
+7. Eigentümer
+8. Rechnungen
+9. Auswertungen
+10. Verwaltung
 
 ## Belegungsansicht
 

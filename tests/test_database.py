@@ -18,8 +18,14 @@ def test_initial_migration_creates_expected_tables(tmp_path) -> None:
         "audit_events",
         "customers",
         "owners",
+        "properties",
     }
+    apartment_columns = {
+        column["name"]: column for column in inspect(engine).get_columns("apartments")
+    }
+    assert apartment_columns["owner_id"]["nullable"] is False
+    assert apartment_columns["property_id"]["nullable"] is False
     with engine.connect() as connection:
         revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert revision == "20261028_01"
+    assert revision == "20261029_02"
 

@@ -7,8 +7,10 @@ Der aktuelle Entwicklungsstand enthält:
 - moderne PySide6-Hauptoberfläche mit vorbereiteter Navigation
 - lokale SQLite-Datenbank
 - versionierte Datenbankmigrationen mit Alembic
-- Grundtabellen für Eigentümer, Apartments, Kunden und Audit-Ereignisse
+- Grundtabellen für Eigentümer, Objekte, Apartments, Kunden und Audit-Ereignisse
 - Eigentümerverwaltung mit Suche, Bearbeitung und Archivierung
+- Objektverwaltung mit Anschriften und Gastinformationen
+- Apartmentverwaltung mit verpflichtender Objekt- und Eigentümerzuordnung
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart
 

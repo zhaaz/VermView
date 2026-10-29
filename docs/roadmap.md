@@ -13,9 +13,10 @@
 - [x] Hauptfenster und modernes Grunddesign
 - [x] zentrale Konfiguration und Datenverzeichnisse
 - [x] SQLite, SQLAlchemy und erste Alembic-Migration
-- [ ] Apartmentverwaltung
+- [x] Objektverwaltung
+- [x] Apartmentverwaltung
 - [x] Eigentümerverwaltung
-- [ ] Apartmentzuordnung
+- [x] verpflichtende Objekt- und Eigentümerzuordnung
 - [ ] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
 - [x] technisches Logging
 - [x] fachliche Audit-Log-Datenstruktur

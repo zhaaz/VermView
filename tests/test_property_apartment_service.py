@@ -1,0 +1,115 @@
+import pytest
+from sqlalchemy import func, select
+
+from vermview.database import create_database_engine, make_session_factory, run_migrations
+from vermview.models import AuditEvent
+from vermview.services.owner_service import OwnerData, OwnerService
+from vermview.services.property_apartment_service import (
+    ApartmentData,
+    ApartmentService,
+    PropertyData,
+    PropertyService,
+)
+
+
+def owner_data(last_name: str) -> OwnerData:
+    return OwnerData(
+        owner_type="private",
+        company_name=None,
+        first_name="Max",
+        last_name=last_name,
+        contact_person=None,
+        email=None,
+        phone=None,
+        mobile=None,
+        street=None,
+        house_number=None,
+        address_extra=None,
+        postal_code=None,
+        city=None,
+        country="Deutschland",
+        notes=None,
+    )
+
+
+def property_data() -> PropertyData:
+    return PropertyData(
+        code="HAUS-NORD",
+        name="Haus Nord",
+        street="Musterstraße",
+        house_number="1",
+        address_extra=None,
+        postal_code="12345",
+        city="Musterstadt",
+        country="Deutschland",
+        guest_information="Check-in ab 15 Uhr",
+        notes=None,
+    )
+
+
+def apartment_data(owner_id: int, property_id: int) -> ApartmentData:
+    return ApartmentData(
+        code="A-01",
+        name="Apartment 1",
+        owner_id=owner_id,
+        property_id=property_id,
+        color="#4F6BED",
+        description="Apartment im Erdgeschoss",
+        size_sqm=42.5,
+        equipment="Küche, WLAN",
+        notes=None,
+    )
+
+
+def test_property_apartment_assignments_and_archiving_rules(tmp_path) -> None:
+    database_path = tmp_path / "catalog.db"
+    run_migrations(database_path)
+    engine = create_database_engine(database_path)
+    session_factory = make_session_factory(engine)
+    owner_service = OwnerService(session_factory)
+    property_service = PropertyService(session_factory)
+    apartment_service = ApartmentService(session_factory)
+
+    first_owner = owner_service.create_owner(owner_data("Mustermann"))
+    second_owner = owner_service.create_owner(owner_data("Musterfrau"))
+    property_item = property_service.create_property(property_data())
+    apartment = apartment_service.create_apartment(
+        apartment_data(first_owner.id, property_item.id)
+    )
+
+    stored = apartment_service.list_apartments()[0]
+    assert stored.owner.display_name == "Max Mustermann"
+    assert stored.property.name == "Haus Nord"
+
+    apartment_service.update_apartment(
+        apartment.id, apartment_data(second_owner.id, property_item.id)
+    )
+    assert apartment_service.get_apartment(apartment.id).owner_id == second_owner.id
+
+    with pytest.raises(ValueError, match="aktiven Apartment"):
+        owner_service.archive_owner(second_owner.id)
+    with pytest.raises(ValueError, match="aktive Apartments"):
+        property_service.archive_property(property_item.id)
+
+    apartment_service.archive_apartment(apartment.id)
+    owner_service.archive_owner(second_owner.id)
+    property_service.archive_property(property_item.id)
+
+    assert apartment_service.list_apartments() == []
+    assert property_service.list_properties() == []
+    with session_factory() as session:
+        categories = set(session.scalars(select(AuditEvent.category)))
+        audit_count = session.scalar(select(func.count()).select_from(AuditEvent))
+    assert categories == {"apartment", "owner", "property"}
+    assert audit_count == 8
+
+
+def test_apartment_requires_active_owner_and_property(tmp_path) -> None:
+    database_path = tmp_path / "required-assignments.db"
+    run_migrations(database_path)
+    engine = create_database_engine(database_path)
+    session_factory = make_session_factory(engine)
+    service = ApartmentService(session_factory)
+
+    with pytest.raises(ValueError, match="aktiven Eigentümer"):
+        service.create_apartment(apartment_data(999, 999))
