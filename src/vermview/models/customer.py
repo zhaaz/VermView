@@ -28,3 +28,9 @@ class Customer(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
+    @property
+    def display_name(self) -> str:
+        if self.customer_type == "company" and self.company_name:
+            return self.company_name
+        return " ".join(part for part in (self.first_name, self.last_name) if part).strip()
+

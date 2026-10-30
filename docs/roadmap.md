@@ -17,7 +17,7 @@
 - [x] Apartmentverwaltung
 - [x] Eigentümerverwaltung
 - [x] verpflichtende Objekt- und Eigentümerzuordnung
-- [ ] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
+- [x] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
 - [x] technisches Logging
 - [x] fachliche Audit-Log-Datenstruktur
 - [ ] künstliche Demo-Daten

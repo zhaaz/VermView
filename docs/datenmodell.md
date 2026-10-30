@@ -85,6 +85,10 @@ Jedes Apartment muss außerdem einem aktiven Objekt zugeordnet sein. Objekte mit
 | is_active | aktiv oder archiviert |
 | created_at, updated_at | Zeitstempel |
 
+Kundennummern werden automatisch im Format `K-0001` vergeben. Archivierte Kunden können
+reaktiviert werden. Ein noch nicht in Vorgängen verwendeter Kunde kann nach ausdrücklicher
+Bestätigung endgültig gelöscht werden; die Löschung bleibt im Audit-Protokoll nachvollziehbar.
+
 ### bookings
 
 Diese Tabelle bildet Angebote, Reservierungen, Buchungen und abgeschlossene oder stornierte Aufenthalte ab.

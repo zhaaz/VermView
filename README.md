@@ -11,6 +11,7 @@ Der aktuelle Entwicklungsstand enthält:
 - Eigentümerverwaltung mit Suche, Bearbeitung und Archivierung
 - Objektverwaltung mit Anschriften und Gastinformationen
 - Apartmentverwaltung mit verpflichtender Objekt- und Eigentümerzuordnung
+- Kundenverwaltung für Privat- und Firmenkunden mit Kontakt- und Rechnungsanschrift
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart
