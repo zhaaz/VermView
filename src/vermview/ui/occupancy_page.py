@@ -29,7 +29,7 @@ from vermview.services.block_service import BlockService
 from vermview.services.booking_service import BookingService
 from vermview.services.customer_service import CustomerService
 from vermview.services.occupancy_service import OccupancyService
-from vermview.services.property_apartment_service import ApartmentService
+from vermview.services.property_apartment_service import ApartmentService, is_unassigned_property
 from vermview.ui.block_dialog import REASON_OPTIONS, BlockDialog
 from vermview.ui.booking_dialog import BookingDialog
 from vermview.ui.quick_reservation_dialog import QuickReservationDialog
@@ -81,7 +81,7 @@ class OccupancyPage(QWidget):
         layout.setContentsMargins(0, 12, 0, 0)
         layout.setSpacing(12)
 
-        availability = QGroupBox("Freies Apartment finden")
+        availability = QGroupBox("Freie Unterkunft finden")
         search_layout = QHBoxLayout(availability)
         self.arrival = QDateEdit(QDate.currentDate())
         self.arrival.setCalendarPopup(True)
@@ -106,7 +106,7 @@ class OccupancyPage(QWidget):
 
         self.result_table = QTableWidget(0, 4)
         self.result_table.setHorizontalHeaderLabels(
-            ["Freies Apartment", "Objekt", "Max. Gäste", "Größe"]
+            ["Freie Unterkunft", "Objekt", "Max. Gäste", "Größe"]
         )
         self.result_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.result_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -146,7 +146,7 @@ class OccupancyPage(QWidget):
         layout.addLayout(calendar_actions)
         layout.addWidget(
             QLabel(
-                "Gelb: Angebot · Apartmentfarbe: Reservierung · Dunkel: Buchung · "
+                "Gelb: Angebot · Unterkunftsfarbe: Reservierung · Dunkel: Buchung · "
                 "Grau: Sperre · Doppelklick öffnet den Vorgang",
                 objectName="MutedText",
             )
@@ -178,7 +178,7 @@ class OccupancyPage(QWidget):
         layout.setSpacing(12)
         toolbar = QHBoxLayout()
         self.block_search = QLineEdit()
-        self.block_search.setPlaceholderText("Sperrzeit oder Apartment suchen …")
+        self.block_search.setPlaceholderText("Sperrzeit oder Unterkunft suchen …")
         self.block_search.setClearButtonEnabled(True)
         self.new_block_button = QPushButton("+ Neue Sperrzeit")
         self.new_block_button.setProperty("primary", True)
@@ -192,7 +192,7 @@ class OccupancyPage(QWidget):
 
         self.block_table = QTableWidget(0, 5)
         self.block_table.setHorizontalHeaderLabels(
-            ["Apartment", "Beginn", "Ende", "Grund", "Notiz"]
+            ["Unterkunft", "Beginn", "Ende", "Grund", "Notiz"]
         )
         self.block_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.block_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -235,7 +235,7 @@ class OccupancyPage(QWidget):
         for row, apartment in enumerate(self._available_apartments):
             values = (
                 f"{apartment.code} – {apartment.name}",
-                apartment.property.name,
+                "" if is_unassigned_property(apartment.property) else apartment.property.name,
                 str(apartment.max_guests),
                 f"{apartment.size_sqm:g} m²" if apartment.size_sqm else "",
             )
@@ -249,12 +249,12 @@ class OccupancyPage(QWidget):
         count = len(self._available_apartments)
         self.result_label.setText(
             (
-                f"{count} passende freie Apartments gefunden."
+                f"{count} passende freie Unterkünfte gefunden."
                 if count != 1
-                else "1 passendes freies Apartment gefunden."
+                else "1 passende freie Unterkunft gefunden."
             )
             if count
-            else "Für diesen Zeitraum und die Gästezahl ist kein Apartment frei."
+            else "Für diesen Zeitraum und die Gästezahl ist keine Unterkunft frei."
         )
         if count:
             self.result_table.selectRow(0)
@@ -309,7 +309,7 @@ class OccupancyPage(QWidget):
         self.calendar.setRowCount(len(data.apartments))
         self.calendar.setColumnCount(days + 1)
         self.calendar.setHorizontalHeaderLabels(
-            ["Apartment"]
+            ["Unterkunft"]
             + [
                 (self._calendar_start + timedelta(days=offset)).strftime("%a\n%d.%m.")
                 for offset in range(days)
@@ -450,7 +450,9 @@ class OccupancyPage(QWidget):
         apartments = self.apartment_service.list_apartments()
         if not apartments:
             QMessageBox.information(
-                self, "Stammdaten fehlen", "Bitte zuerst mindestens ein aktives Apartment anlegen."
+                self,
+                "Stammdaten fehlen",
+                "Bitte zuerst mindestens eine aktive Unterkunft anlegen.",
             )
             return
         dialog = BlockDialog(apartments, parent=self)

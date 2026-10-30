@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from vermview import __version__
 from vermview.models import Apartment, ApartmentBlock, AuditEvent, Booking, Owner, Property
 
+UNASSIGNED_OWNER_NUMBER = "E-SYSTEM"
+UNASSIGNED_PROPERTY_CODE = "OHNE-ZUORDNUNG"
+
 
 @dataclass(frozen=True, slots=True)
 class PropertyData:
@@ -28,8 +31,8 @@ class PropertyData:
 class ApartmentData:
     code: str
     name: str
-    owner_id: int
-    property_id: int
+    owner_id: int | None
+    property_id: int | None
     color: str
     description: str | None
     size_sqm: float | None
@@ -44,7 +47,7 @@ class PropertyService:
 
     def list_properties(self, *, include_archived: bool = False) -> list[Property]:
         with self._session_factory() as session:
-            statement = select(Property)
+            statement = select(Property).where(Property.code != UNASSIGNED_PROPERTY_CODE)
             if not include_archived:
                 statement = statement.where(Property.is_active.is_(True))
             return list(session.scalars(statement.order_by(Property.name, Property.code)))
@@ -191,9 +194,9 @@ class ApartmentService:
 
     def create_apartment(self, data: ApartmentData) -> Apartment:
         with self._session_factory.begin() as session:
-            self._validate_assignments(session, data)
+            values = self._resolved_values(session, data)
             self._ensure_unique_code(session, data.code)
-            apartment = Apartment(**asdict(data))
+            apartment = Apartment(**values)
             session.add(apartment)
             session.flush()
             _add_audit(
@@ -201,7 +204,7 @@ class ApartmentService:
                 category="apartment",
                 action="created",
                 entity_id=apartment.id,
-                summary=f"Apartment {apartment.code} angelegt",
+                summary=f"Unterkunft {apartment.code} angelegt",
                 changes=asdict(data),
             )
             return apartment
@@ -210,20 +213,20 @@ class ApartmentService:
         with self._session_factory.begin() as session:
             apartment = session.get(Apartment, apartment_id)
             if apartment is None:
-                raise LookupError("Das Apartment wurde nicht gefunden.")
-            self._validate_assignments(session, data)
+                raise LookupError("Die Unterkunft wurde nicht gefunden.")
+            values = self._resolved_values(session, data)
             self._ensure_unique_code(session, data.code, exclude_id=apartment_id)
-            before = {field: getattr(apartment, field) for field in asdict(data)}
-            for field, value in asdict(data).items():
+            before = {field: getattr(apartment, field) for field in values}
+            for field, value in values.items():
                 setattr(apartment, field, value)
-            changes = _changes(before, asdict(data))
+            changes = _changes(before, values)
             if changes:
                 _add_audit(
                     session,
                     category="apartment",
                     action="updated",
                     entity_id=apartment.id,
-                    summary=f"Apartment {apartment.code} geändert",
+                    summary=f"Unterkunft {apartment.code} geändert",
                     changes=changes,
                 )
             return apartment
@@ -232,7 +235,7 @@ class ApartmentService:
         with self._session_factory.begin() as session:
             apartment = session.get(Apartment, apartment_id)
             if apartment is None:
-                raise LookupError("Das Apartment wurde nicht gefunden.")
+                raise LookupError("Die Unterkunft wurde nicht gefunden.")
             if not apartment.is_active:
                 return
             apartment.is_active = False
@@ -241,7 +244,7 @@ class ApartmentService:
                 category="apartment",
                 action="archived",
                 entity_id=apartment.id,
-                summary=f"Apartment {apartment.code} archiviert",
+                summary=f"Unterkunft {apartment.code} archiviert",
                 changes={"is_active": {"old": True, "new": False}},
             )
 
@@ -249,18 +252,18 @@ class ApartmentService:
         with self._session_factory.begin() as session:
             apartment = session.get(Apartment, apartment_id)
             if apartment is None:
-                raise LookupError("Das Apartment wurde nicht gefunden.")
+                raise LookupError("Die Unterkunft wurde nicht gefunden.")
             if apartment.is_active:
                 return
             owner = session.get(Owner, apartment.owner_id)
             if owner is None or not owner.is_active:
                 raise ValueError(
-                    "Der zugeordnete Eigentümer muss vor dem Apartment reaktiviert werden."
+                    "Der zugeordnete Eigentümer muss vor der Unterkunft reaktiviert werden."
                 )
             property_item = session.get(Property, apartment.property_id)
             if property_item is None or not property_item.is_active:
                 raise ValueError(
-                    "Das zugeordnete Objekt muss vor dem Apartment reaktiviert werden."
+                    "Das zugeordnete Objekt muss vor der Unterkunft reaktiviert werden."
                 )
             apartment.is_active = True
             _add_audit(
@@ -268,7 +271,7 @@ class ApartmentService:
                 category="apartment",
                 action="reactivated",
                 entity_id=apartment.id,
-                summary=f"Apartment {apartment.code} reaktiviert",
+                summary=f"Unterkunft {apartment.code} reaktiviert",
                 changes={"is_active": {"old": False, "new": True}},
             )
 
@@ -276,7 +279,7 @@ class ApartmentService:
         with self._session_factory.begin() as session:
             apartment = session.get(Apartment, apartment_id)
             if apartment is None:
-                raise LookupError("Das Apartment wurde nicht gefunden.")
+                raise LookupError("Die Unterkunft wurde nicht gefunden.")
             assigned_booking = session.scalar(
                 select(Booking.id).where(Booking.apartment_id == apartment_id).limit(1)
             )
@@ -287,8 +290,8 @@ class ApartmentService:
             )
             if assigned_booking is not None or assigned_block is not None:
                 raise ValueError(
-                    "Das Apartment wird bereits in einem Vorgang oder einer Sperrzeit verwendet "
-                    "und kann nicht gelöscht werden. Bitte das Apartment stattdessen archivieren."
+                    "Die Unterkunft wird bereits in einem Vorgang oder einer Sperrzeit verwendet "
+                    "und kann nicht gelöscht werden. Bitte die Unterkunft stattdessen archivieren."
                 )
             code = apartment.code
             name = apartment.name
@@ -298,18 +301,26 @@ class ApartmentService:
                 category="apartment",
                 action="deleted",
                 entity_id=apartment_id,
-                summary=f"Apartment {code} endgültig gelöscht",
+                summary=f"Unterkunft {code} endgültig gelöscht",
                 changes={"code": code, "name": name},
             )
 
     @staticmethod
-    def _validate_assignments(session: Session, data: ApartmentData) -> None:
-        owner = session.get(Owner, data.owner_id)
-        if owner is None or not owner.is_active:
-            raise ValueError("Bitte einen aktiven Eigentümer auswählen.")
-        property_item = session.get(Property, data.property_id)
-        if property_item is None or not property_item.is_active:
-            raise ValueError("Bitte ein aktives Objekt auswählen.")
+    def _resolved_values(session: Session, data: ApartmentData) -> dict:
+        values = asdict(data)
+        if data.owner_id is None:
+            values["owner_id"] = _unassigned_owner(session).id
+        else:
+            owner = session.get(Owner, data.owner_id)
+            if owner is None or not owner.is_active:
+                raise ValueError("Bitte einen aktiven Eigentümer auswählen.")
+        if data.property_id is None:
+            values["property_id"] = _unassigned_property(session).id
+        else:
+            property_item = session.get(Property, data.property_id)
+            if property_item is None or not property_item.is_active:
+                raise ValueError("Bitte ein aktives Objekt auswählen.")
+        return values
 
     @staticmethod
     def _ensure_unique_code(session: Session, code: str, *, exclude_id: int | None = None) -> None:
@@ -317,7 +328,7 @@ class ApartmentService:
         if exclude_id is not None:
             statement = statement.where(Apartment.id != exclude_id)
         if session.scalar(statement.limit(1)) is not None:
-            raise ValueError("Der Apartment-Code ist bereits vergeben.")
+            raise ValueError("Der Unterkunfts-Code ist bereits vergeben.")
 
 
 def _changes(before: dict, after: dict) -> dict:
@@ -326,6 +337,49 @@ def _changes(before: dict, after: dict) -> dict:
         for field, value in after.items()
         if before[field] != value
     }
+
+
+def is_unassigned_owner(owner: Owner) -> bool:
+    return owner.owner_number == UNASSIGNED_OWNER_NUMBER
+
+
+def is_unassigned_property(property_item: Property) -> bool:
+    return property_item.code == UNASSIGNED_PROPERTY_CODE
+
+
+def _unassigned_owner(session: Session) -> Owner:
+    owner = session.scalar(select(Owner).where(Owner.owner_number == UNASSIGNED_OWNER_NUMBER))
+    if owner is None:
+        owner = Owner(
+            owner_number=UNASSIGNED_OWNER_NUMBER,
+            owner_type="company",
+            company_name="Nicht zugeordnet",
+            country="Deutschland",
+            is_active=True,
+        )
+        session.add(owner)
+        session.flush()
+    return owner
+
+
+def _unassigned_property(session: Session) -> Property:
+    property_item = session.scalar(
+        select(Property).where(Property.code == UNASSIGNED_PROPERTY_CODE)
+    )
+    if property_item is None:
+        property_item = Property(
+            code=UNASSIGNED_PROPERTY_CODE,
+            name="Nicht zugeordnet",
+            street="–",
+            house_number="–",
+            postal_code="–",
+            city="–",
+            country="Deutschland",
+            is_active=True,
+        )
+        session.add(property_item)
+        session.flush()
+    return property_item
 
 
 def _add_audit(

@@ -29,16 +29,14 @@ def ensure_booking_available(
         exclude_booking_id=exclude_booking_id,
     )
     if conflicting_booking is not None:
-        raise ValueError(
-            f"Der Zeitraum überschneidet sich mit dem Vorgang {conflicting_booking}."
-        )
+        raise ValueError(f"Der Zeitraum überschneidet sich mit dem Vorgang {conflicting_booking}.")
     if _has_conflicting_block(
         session,
         apartment_id=apartment_id,
         start_date=start_date,
         end_date=end_date,
     ):
-        raise ValueError("Der Zeitraum überschneidet sich mit einer Apartment-Sperrzeit.")
+        raise ValueError("Der Zeitraum überschneidet sich mit einer Unterkunfts-Sperrzeit.")
 
 
 def ensure_block_available(
@@ -56,9 +54,7 @@ def ensure_block_available(
         end_date=end_date,
     )
     if conflicting_booking is not None:
-        raise ValueError(
-            f"Die Sperrzeit überschneidet sich mit dem Vorgang {conflicting_booking}."
-        )
+        raise ValueError(f"Die Sperrzeit überschneidet sich mit dem Vorgang {conflicting_booking}.")
     if _has_conflicting_block(
         session,
         apartment_id=apartment_id,

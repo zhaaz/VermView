@@ -1,18 +1,17 @@
 # VermView
 
-VermView ist eine lokale Windows-Anwendung zur Verwaltung eines Boardinghouses mit bis zu etwa 30 Apartments.
+VermView ist eine lokale Windows-Anwendung zur Verwaltung von bis zu etwa 30 Unterkünften.
 
 Der aktuelle Entwicklungsstand enthält:
 
 - moderne PySide6-Hauptoberfläche mit vorbereiteter Navigation
 - lokale SQLite-Datenbank
 - versionierte Datenbankmigrationen mit Alembic
-- Grundtabellen für Eigentümer, Objekte, Apartments, Kunden und Audit-Ereignisse
-- Eigentümerverwaltung mit Suche, Bearbeitung und Archivierung
-- Objektverwaltung mit Anschriften und Gastinformationen
-- Apartmentverwaltung mit verpflichtender Objekt- und Eigentümerzuordnung
+- Grundtabellen für Eigentümer, Objekte, Unterkünfte, Kunden und Audit-Ereignisse
+- einfache Unterkunftsverwaltung; Objekt und Eigentümer sind optionale Zusatzinformationen
+- Eigentümer und Objekte können direkt beim Bearbeiten einer Unterkunft angelegt werden
 - Kundenverwaltung für Privat- und Firmenkunden mit Kontakt- und Rechnungsanschrift
-- Datenbankgrundlage für Angebote, Reservierungen, Buchungen und Apartment-Sperrzeiten
+- Datenbankgrundlage für Angebote, Reservierungen, Buchungen und Unterkunfts-Sperrzeiten
 - Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
 - inklusive Verfügbarkeitsprüfung und Verwaltung von Apartment-Sperrzeiten
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
@@ -58,7 +57,7 @@ python -m vermview
 ## Künstliche Demo-Daten
 
 Für eine gefahrlose Erprobung kann eine separate Datenbank mit künstlichen Eigentümern,
-Objekten, Apartments und Kunden erzeugt werden:
+Objekten, Unterkünften und Kunden erzeugt werden:
 
 ```powershell
 python -m vermview.demo_data --data-dir "$PWD\.local-data\demo"

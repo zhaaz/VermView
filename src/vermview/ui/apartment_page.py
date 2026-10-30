@@ -19,13 +19,19 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Apartment
 from vermview.services.owner_service import OwnerService
-from vermview.services.property_apartment_service import ApartmentService, PropertyService
+from vermview.services.property_apartment_service import (
+    ApartmentService,
+    PropertyService,
+    is_unassigned_owner,
+    is_unassigned_property,
+)
 from vermview.ui.apartment_dialog import ApartmentDialog
 
 
 class ApartmentPage(QWidget):
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         super().__init__()
+        self.session_factory = session_factory
         self.service = ApartmentService(session_factory)
         self.owner_service = OwnerService(session_factory)
         self.property_service = PropertyService(session_factory)
@@ -37,20 +43,20 @@ class ApartmentPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(36, 30, 36, 36)
         layout.setSpacing(14)
-        layout.addWidget(QLabel("Apartments", objectName="PageTitle"))
+        layout.addWidget(QLabel("Unterkünfte", objectName="PageTitle"))
         layout.addWidget(
             QLabel(
-                "Vermietbare Einheiten, Objekte und Eigentümer zuordnen",
+                "Wohnungen, Apartments und andere vermietbare Einheiten",
                 objectName="PageSubtitle",
             )
         )
 
         toolbar = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Apartment suchen …")
+        self.search.setPlaceholderText("Unterkunft suchen …")
         self.search.setClearButtonEnabled(True)
         self.show_archived = QCheckBox("Archivierte anzeigen")
-        self.new_button = QPushButton("+ Neues Apartment")
+        self.new_button = QPushButton("+ Neue Unterkunft")
         self.new_button.setProperty("primary", True)
         self.edit_button = QPushButton("Bearbeiten")
         self.archive_button = QPushButton("Archivieren")
@@ -81,7 +87,7 @@ class ApartmentPage(QWidget):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
         layout.addWidget(self.table, 1)
 
-        self.empty_label = QLabel("Noch keine Apartments vorhanden.")
+        self.empty_label = QLabel("Noch keine Unterkünfte vorhanden.")
         self.empty_label.setObjectName("MutedText")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.empty_label)
@@ -106,8 +112,8 @@ class ApartmentPage(QWidget):
             values = (
                 apartment.code,
                 apartment.name,
-                apartment.property.name,
-                apartment.owner.display_name,
+                "" if is_unassigned_property(apartment.property) else apartment.property.name,
+                "" if is_unassigned_owner(apartment.owner) else apartment.owner.display_name,
                 f"{apartment.size_sqm:g} m²" if apartment.size_sqm is not None else "",
                 str(apartment.max_guests),
                 apartment.color,
@@ -132,8 +138,8 @@ class ApartmentPage(QWidget):
                 (
                     apartment.code,
                     apartment.name,
-                    apartment.property.name,
-                    apartment.owner.display_name,
+                    "" if is_unassigned_property(apartment.property) else apartment.property.name,
+                    "" if is_unassigned_owner(apartment.owner) else apartment.owner.display_name,
                 )
             ).casefold()
             hidden = bool(needle and needle not in haystack)
@@ -161,14 +167,7 @@ class ApartmentPage(QWidget):
 
     def _create_apartment(self) -> None:
         owners, properties = self._active_assignments()
-        if not owners or not properties:
-            QMessageBox.information(
-                self,
-                "Stammdaten fehlen",
-                "Bitte zuerst mindestens einen aktiven Eigentümer und ein aktives Objekt anlegen.",
-            )
-            return
-        dialog = ApartmentDialog(owners, properties, parent=self)
+        dialog = ApartmentDialog(self.session_factory, owners, properties, parent=self)
         if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
             try:
                 self.service.create_apartment(dialog.apartment_data())
@@ -182,11 +181,19 @@ class ApartmentPage(QWidget):
             return
         apartment = self.service.get_apartment(apartment_id)
         if apartment is None:
-            QMessageBox.warning(self, "Nicht gefunden", "Das Apartment existiert nicht mehr.")
+            QMessageBox.warning(self, "Nicht gefunden", "Die Unterkunft existiert nicht mehr.")
             self.refresh()
             return
         owners, properties = self._active_assignments()
-        dialog = ApartmentDialog(owners, properties, apartment, self)
+        if not is_unassigned_owner(apartment.owner) and all(
+            item.id != apartment.owner.id for item in owners
+        ):
+            owners.append(apartment.owner)
+        if not is_unassigned_property(apartment.property) and all(
+            item.id != apartment.property.id for item in properties
+        ):
+            properties.append(apartment.property)
+        dialog = ApartmentDialog(self.session_factory, owners, properties, apartment, self)
         if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
             try:
                 self.service.update_apartment(apartment_id, dialog.apartment_data())
@@ -200,7 +207,9 @@ class ApartmentPage(QWidget):
             return
         if (
             QMessageBox.question(
-                self, "Apartment archivieren", "Soll das ausgewählte Apartment archiviert werden?"
+                self,
+                "Unterkunft archivieren",
+                "Soll die ausgewählte Unterkunft archiviert werden?",
             )
             != QMessageBox.StandardButton.Yes
         ):
@@ -228,8 +237,8 @@ class ApartmentPage(QWidget):
         if (
             QMessageBox.warning(
                 self,
-                "Apartment endgültig löschen",
-                "Das Apartment wird dauerhaft gelöscht. Sobald Buchungen, Sperrzeiten oder "
+                "Unterkunft endgültig löschen",
+                "Die Unterkunft wird dauerhaft gelöscht. Sobald Buchungen, Sperrzeiten oder "
                 "Rechnungen vorhanden sind, ist dies nicht mehr zulässig. Wirklich fortfahren?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,

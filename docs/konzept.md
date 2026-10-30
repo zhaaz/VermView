@@ -2,13 +2,13 @@
 
 ## Ziel
 
-VermView verwaltet die Vermietung von Apartments in einem Boardinghouse. Die erste Version ist eine lokale Windows-Einzelplatzanwendung. Sie soll ohne Datenbankkenntnisse vollständig über eine moderne grafische Oberfläche bedienbar sein.
+VermView verwaltet die Vermietung von Wohnungen, Apartments und anderen Unterkünften. Die erste Version ist eine lokale Windows-Einzelplatzanwendung. Sie soll ohne Datenbankkenntnisse vollständig über eine moderne grafische Oberfläche bedienbar sein.
 
 Ein geschützter Webviewer kann später ergänzt werden, ist aber nicht Bestandteil der ersten Version.
 
 ## Größenordnung
 
-- bis zu etwa 30 Apartments
+- bis zu etwa 30 Unterkünfte
 - üblicherweise 10 bis 25, maximal etwa 50 Vorgänge je Apartment und Jahr
 - ein Benutzer und ein Windows-PC in Version 1
 - lokale SQLite-Datenbank
@@ -17,12 +17,11 @@ Ein geschützter Webviewer kann später ergänzt werden, ist aber nicht Bestandt
 
 ### Stammdaten
 
-- Apartments anlegen, bearbeiten und archivieren
-- frei wählbare Apartmentfarbe
-- Objekte/Standorte mit vollständiger Anschrift
-- Apartment-Metadaten wie Name, Nummer, Objektzuordnung, Beschreibung, Größe, Ausstattung und Notizen
-- Eigentümer als eigene Stammdaten mit Telefon, Mobilnummer, E-Mail und postalischer Anschrift
-- Zuordnung eines aktuellen Eigentümers zu einem oder mehreren Apartments
+- Unterkünfte ohne vorbereitende Stammdaten anlegen, bearbeiten und archivieren
+- frei wählbare Unterkunftsfarbe und maximale Gästezahl
+- optionale Objekte/Standorte mit vollständiger Anschrift
+- optionale Eigentümerinformationen mit Telefon, Mobilnummer, E-Mail und Anschrift
+- Objekt und Eigentümer direkt im Unterkunftsdialog anlegen oder später ergänzen
 - Privat- und Firmenkunden speichern
 - Kundenkontakte mit Telefon, Mobilnummer und E-Mail
 - Rechnungsanschriften in getrennten Feldern für Straße, Hausnummer, Zusatz, Postleitzahl, Ort und Land
@@ -63,7 +62,7 @@ Reservierungen und Buchungen blockieren den Zeitraum. Angebote und stornierte Vo
 
 VermView führt zwei getrennte Protokolle:
 
-1. Ein fachliches Änderungsprotokoll dokumentiert wichtige Änderungen an Apartments, Eigentümern, Kunden, Vorgängen, Rechnungen und Backups.
+1. Ein fachliches Änderungsprotokoll dokumentiert wichtige Änderungen an Unterkünften, Eigentümern, Kunden, Vorgängen, Rechnungen und Backups.
 2. Ein technisches Log dokumentiert Fehler und Diagnosedaten ohne unnötige personenbezogene Inhalte.
 
 ### Datensicherheit

@@ -13,22 +13,21 @@ Das Fenster besteht aus:
 - zentralem Arbeitsbereich
 - dezentem Statusbereich für Speicher-, Backup- und Fehlermeldungen
 
-Geplante Navigation:
+Navigation der Basisversion:
 
-1. Übersicht
-2. Belegung
-3. Vorgänge
-4. Kunden
-5. Objekte
-6. Apartments
-7. Eigentümer
-8. Rechnungen
-9. Auswertungen
-10. Verwaltung
+1. Belegung
+2. Vorgänge
+3. Kunden
+4. Unterkünfte
+5. Rechnungen
+6. Auswertungen
+7. Verwaltung
+
+Objekte und Eigentümer werden als optionale Informationen direkt im Unterkunftsdialog gepflegt. Eigene Verwaltungsseiten können später wieder eingeblendet werden.
 
 ## Belegungsansicht
 
-- Apartments als feste Zeilen
+- Unterkünfte als feste Zeilen
 - Tage als Spalten
 - horizontales Scrollen durch den Zeitraum
 - erste Ansicht mit Tagesraster; Wochen- und Monatszoom folgen
@@ -55,7 +54,7 @@ Apartment-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 
 ## Verfügbarkeitsprüfung
 
-Nach Eingabe von Anreise und Abreise werden Apartments in drei Gruppen angezeigt:
+Nach Eingabe von Anreise und Abreise werden Unterkünfte in drei Gruppen angezeigt:
 
 - verfügbar
 - durch Reservierung oder Buchung belegt

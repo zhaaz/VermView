@@ -9,6 +9,8 @@ from vermview.services.property_apartment_service import (
     ApartmentService,
     PropertyData,
     PropertyService,
+    is_unassigned_owner,
+    is_unassigned_property,
 )
 
 
@@ -47,7 +49,7 @@ def property_data() -> PropertyData:
     )
 
 
-def apartment_data(owner_id: int, property_id: int) -> ApartmentData:
+def apartment_data(owner_id: int | None, property_id: int | None) -> ApartmentData:
     return ApartmentData(
         code="A-01",
         name="Apartment 1",
@@ -135,3 +137,34 @@ def test_apartment_requires_active_owner_and_property(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="aktiven Eigentümer"):
         service.create_apartment(apartment_data(999, 999))
+
+
+def test_accommodation_can_be_created_without_owner_or_property(tmp_path) -> None:
+    database_path = tmp_path / "standalone-accommodation.db"
+    run_migrations(database_path)
+    session_factory = make_session_factory(create_database_engine(database_path))
+    apartment_service = ApartmentService(session_factory)
+    owner_service = OwnerService(session_factory)
+    property_service = PropertyService(session_factory)
+
+    apartment = apartment_service.create_apartment(apartment_data(None, None))
+    stored = apartment_service.get_apartment(apartment.id)
+    assert stored is not None
+    assert is_unassigned_owner(stored.owner)
+    assert is_unassigned_property(stored.property)
+    assert owner_service.list_owners() == []
+    assert property_service.list_properties() == []
+
+    owner = owner_service.create_owner(owner_data("Nachgetragen"))
+    property_item = property_service.create_property(property_data())
+    apartment_service.update_apartment(apartment.id, apartment_data(owner.id, property_item.id))
+    assigned = apartment_service.get_apartment(apartment.id)
+    assert assigned is not None
+    assert assigned.owner_id == owner.id
+    assert assigned.property_id == property_item.id
+
+    apartment_service.update_apartment(apartment.id, apartment_data(None, None))
+    cleared = apartment_service.get_apartment(apartment.id)
+    assert cleared is not None
+    assert is_unassigned_owner(cleared.owner)
+    assert is_unassigned_property(cleared.property)

@@ -26,7 +26,7 @@ Eigentümer werden unabhängig von Apartments gepflegt, da eine Person oder Firm
 | is_active | aktiv oder archiviert |
 | created_at, updated_at | Zeitstempel |
 
-In Version 1 besitzt jedes Apartment genau einen aktuellen Eigentümer. Die Zuordnung kann geändert werden. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern. Ein Eigentümer, der noch einem aktiven Apartment zugeordnet ist, kann nicht archiviert werden.
+Eigentümer sind optionale Zusatzinformationen einer Unterkunft. Eine Zuordnung kann direkt im Unterkunftsdialog angelegt, geändert oder entfernt werden. Eine spätere Eigentümerhistorie mit Gültigkeitszeiträumen kann ergänzt werden, ohne die Eigentümerstammdaten zu verändern.
 
 ### properties
 
@@ -52,8 +52,8 @@ Objekte/Standorte werden getrennt von Apartments gepflegt, weil mehrere Apartmen
 | id | interne ID |
 | code | eindeutige Nummer oder Kurzbezeichnung |
 | name | Anzeigename |
-| owner_id | verpflichtender aktueller Eigentümer |
-| property_id | zugehöriges Objekt/Standort |
+| owner_id | optionaler aktueller Eigentümer; intern über eine unsichtbare Leerzuordnung abgebildet |
+| property_id | optionales Objekt/Standort; intern über eine unsichtbare Leerzuordnung abgebildet |
 | color | Farbe im Belegungskalender |
 | description | Beschreibung |
 | size_sqm | optionale Größe |
@@ -62,8 +62,7 @@ Objekte/Standorte werden getrennt von Apartments gepflegt, weil mehrere Apartmen
 | is_active | aktive Nutzung oder archiviert |
 | created_at, updated_at | Zeitstempel |
 
-Apartments werden archiviert und nicht gelöscht, sobald Vorgänge mit ihnen verbunden sind.
-Jedes Apartment muss außerdem einem aktiven Objekt zugeordnet sein. Objekte mit aktiven Apartments können nicht archiviert werden.
+Unterkünfte werden archiviert und nicht gelöscht, sobald Vorgänge mit ihnen verbunden sind. Objekt und Eigentümer können leer bleiben oder später ergänzt werden.
 
 ### customers
 
@@ -184,10 +183,10 @@ Anreise- und Abreisetag gelten beide als blockiert. Eine Folgebuchung darf daher
 
 ## Archivierungs- und Löschregeln
 
-Archivierte Stammdaten können reaktiviert werden. Ein Apartment kann nur reaktiviert werden, wenn sein zugeordnetes Objekt und sein Eigentümer aktiv sind.
+Archivierte Stammdaten können reaktiviert werden. Eine Unterkunft kann reaktiviert werden, wenn ihre optional zugeordneten Angaben aktiv sind.
 
 Fachlich verwendete Datensätze werden grundsätzlich archiviert oder storniert. Harte Löschungen sind nur bei irrtümlich angelegten, noch unreferenzierten Stammdaten vorgesehen und werden protokolliert:
 
-- Eigentümer dürfen nur ohne zugeordnete aktive oder archivierte Apartments gelöscht werden.
-- Objekte dürfen nur ohne zugeordnete aktive oder archivierte Apartments gelöscht werden.
-- Apartments dürfen nur gelöscht werden, solange keine Vorgänge, Sperrzeiten oder Rechnungen darauf verweisen.
+- Eigentümer dürfen nur ohne zugeordnete aktive oder archivierte Unterkünfte gelöscht werden.
+- Objekte dürfen nur ohne zugeordnete aktive oder archivierte Unterkünfte gelöscht werden.
+- Unterkünfte dürfen nur gelöscht werden, solange keine Vorgänge, Sperrzeiten oder Rechnungen darauf verweisen.

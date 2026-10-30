@@ -165,10 +165,10 @@ class BookingService:
         apartment = session.get(Apartment, data.apartment_id)
         current_apartment_id = current.apartment_id if current is not None else None
         if apartment is None or (not apartment.is_active and apartment.id != current_apartment_id):
-            raise ValueError("Bitte ein aktives Apartment auswählen.")
+            raise ValueError("Bitte eine aktive Unterkunft auswählen.")
         if data.guest_count > apartment.max_guests:
             raise ValueError(
-                f"Das Apartment ist für höchstens {apartment.max_guests} Gäste ausgelegt."
+                f"Die Unterkunft ist für höchstens {apartment.max_guests} Gäste ausgelegt."
             )
 
         customer = session.get(Customer, data.customer_id)

@@ -46,9 +46,7 @@ class BookingDialog(QDialog):
         if booking is not None:
             self._load_booking(booking)
 
-    def _build_ui(
-        self, apartments: list[Apartment], customers: list[Customer]
-    ) -> None:
+    def _build_ui(self, apartments: list[Apartment], customers: list[Customer]) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 22)
         layout.setSpacing(16)
@@ -66,11 +64,9 @@ class BookingDialog(QDialog):
             self.apartment.addItem(f"{item.code} – {item.name}", item.id)
         self.customer = QComboBox()
         for item in customers:
-            self.customer.addItem(
-                f"{item.customer_number} – {item.display_name}", item.id
-            )
+            self.customer.addItem(f"{item.customer_number} – {item.display_name}", item.id)
         assignment_form.addRow("Art*", self.status)
-        assignment_form.addRow("Apartment*", self.apartment)
+        assignment_form.addRow("Unterkunft*", self.apartment)
         assignment_form.addRow("Kunde*", self.customer)
         layout.addWidget(assignment)
 
@@ -143,9 +139,7 @@ class BookingDialog(QDialog):
 
     def _validate_and_accept(self) -> None:
         if self.apartment.currentData() is None:
-            self._validation_error(
-                "Bitte zuerst ein aktives Apartment anlegen.", self.apartment
-            )
+            self._validation_error("Bitte zuerst eine aktive Unterkunft anlegen.", self.apartment)
             return
         if self.customer.currentData() is None:
             self._validation_error("Bitte zuerst einen aktiven Kunden anlegen.", self.customer)

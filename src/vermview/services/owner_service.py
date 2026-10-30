@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
 from vermview.models import Apartment, AuditEvent, Owner
+from vermview.services.property_apartment_service import UNASSIGNED_OWNER_NUMBER
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,7 +36,7 @@ class OwnerService:
 
     def list_owners(self, *, include_archived: bool = False) -> list[Owner]:
         with self._session_factory() as session:
-            statement = select(Owner)
+            statement = select(Owner).where(Owner.owner_number != UNASSIGNED_OWNER_NUMBER)
             if not include_archived:
                 statement = statement.where(Owner.is_active.is_(True))
             statement = statement.order_by(Owner.last_name, Owner.company_name, Owner.owner_number)
@@ -185,4 +186,3 @@ class OwnerService:
                 app_version=__version__,
             )
         )
-

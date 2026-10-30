@@ -61,7 +61,7 @@ class BlockDialog(QDialog):
         self.reason = QComboBox()
         for label, value in REASON_OPTIONS:
             self.reason.addItem(label, value)
-        form.addRow("Apartment*", self.apartment)
+        form.addRow("Unterkunft*", self.apartment)
         form.addRow("Beginn*", self.start_date)
         form.addRow("Ende*", self.end_date)
         form.addRow("Grund*", self.reason)
@@ -98,14 +98,10 @@ class BlockDialog(QDialog):
 
     def _validate_and_accept(self) -> None:
         if self.apartment.currentData() is None:
-            self._validation_error(
-                "Bitte zuerst ein aktives Apartment anlegen.", self.apartment
-            )
+            self._validation_error("Bitte zuerst eine aktive Unterkunft anlegen.", self.apartment)
             return
         if self.start_date.date() > self.end_date.date():
-            self._validation_error(
-                "Das Ende darf nicht vor dem Beginn liegen.", self.end_date
-            )
+            self._validation_error("Das Ende darf nicht vor dem Beginn liegen.", self.end_date)
             return
         self.accept()
 

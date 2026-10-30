@@ -23,16 +23,12 @@ from vermview.ui.apartment_page import ApartmentPage
 from vermview.ui.booking_page import BookingPage
 from vermview.ui.customer_page import CustomerPage
 from vermview.ui.occupancy_page import OccupancyPage
-from vermview.ui.owner_page import OwnerPage
-from vermview.ui.property_page import PropertyPage
 
 PAGES: tuple[tuple[str, str], ...] = (
-    ("Belegung", "Kalender und Apartmentbelegung"),
+    ("Belegung", "Kalender und Unterkunftsbelegung"),
     ("Vorgänge", "Angebote, Reservierungen und Buchungen"),
     ("Kunden", "Kontakt- und Rechnungsdaten"),
-    ("Objekte", "Standorte, Anschriften und Gastinformationen"),
-    ("Apartments", "Apartments und Stammdaten"),
-    ("Eigentümer", "Eigentümer und Apartmentzuordnung"),
+    ("Unterkünfte", "Wohnungen, Apartments und vermietbare Einheiten"),
     ("Rechnungen", "Rechnungsübersicht und PDF-Ausgabe"),
     ("Auswertungen", "Auslastung und Kennzahlen"),
     ("Verwaltung", "Datensicherung, Protokolle und Einstellungen"),
@@ -64,12 +60,8 @@ class MainWindow(QMainWindow):
                 page = BookingPage(self.session_factory)
             elif title == "Kunden":
                 page = CustomerPage(self.session_factory)
-            elif title == "Objekte":
-                page = PropertyPage(self.session_factory)
-            elif title == "Apartments":
+            elif title == "Unterkünfte":
                 page = ApartmentPage(self.session_factory)
-            elif title == "Eigentümer":
-                page = OwnerPage(self.session_factory)
             else:
                 page = self._create_page(title, subtitle, is_overview=index == 0)
             self.pages.addWidget(page)

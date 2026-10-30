@@ -59,7 +59,7 @@ class BlockService:
                 session,
                 action="created",
                 block=block,
-                summary=f"Sperrzeit für Apartment {data.apartment_id} angelegt",
+                summary=f"Sperrzeit für Unterkunft {data.apartment_id} angelegt",
                 changes=asdict(data),
             )
             return block
@@ -90,7 +90,7 @@ class BlockService:
                     session,
                     action="updated",
                     block=block,
-                    summary=f"Sperrzeit für Apartment {data.apartment_id} geändert",
+                    summary=f"Sperrzeit für Unterkunft {data.apartment_id} geändert",
                     changes=changes,
                 )
             return block
@@ -113,7 +113,7 @@ class BlockService:
                     action="deleted",
                     entity_type="apartment_block",
                     entity_id=block_id,
-                    summary=f"Sperrzeit für Apartment {block.apartment_id} gelöscht",
+                    summary=f"Sperrzeit für Unterkunft {block.apartment_id} gelöscht",
                     changes_json=json.dumps(snapshot, ensure_ascii=False, default=str),
                     app_version=__version__,
                 )
@@ -129,10 +129,8 @@ class BlockService:
             raise ValueError("Bitte einen gültigen Grund für die Sperrzeit auswählen.")
         apartment = session.get(Apartment, data.apartment_id)
         current_apartment_id = current.apartment_id if current is not None else None
-        if apartment is None or (
-            not apartment.is_active and apartment.id != current_apartment_id
-        ):
-            raise ValueError("Bitte ein aktives Apartment auswählen.")
+        if apartment is None or (not apartment.is_active and apartment.id != current_apartment_id):
+            raise ValueError("Bitte eine aktive Unterkunft auswählen.")
 
     @staticmethod
     def _add_audit(

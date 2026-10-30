@@ -60,7 +60,7 @@ class BookingPage(QWidget):
 
         toolbar = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Vorgang, Kunde, Gast oder Apartment suchen …")
+        self.search.setPlaceholderText("Vorgang, Kunde, Gast oder Unterkunft suchen …")
         self.search.setClearButtonEnabled(True)
         self.new_button = QPushButton("+ Neuer Vorgang")
         self.new_button.setProperty("primary", True)
@@ -79,7 +79,7 @@ class BookingPage(QWidget):
                 "Art",
                 "Anreise",
                 "Abreise",
-                "Apartment",
+                "Unterkunft",
                 "Kunde",
                 "Gast",
                 "Gesamtpreis",
@@ -176,7 +176,7 @@ class BookingPage(QWidget):
             QMessageBox.information(
                 self,
                 "Stammdaten fehlen",
-                "Bitte zuerst mindestens ein aktives Apartment und einen aktiven Kunden anlegen.",
+                "Bitte zuerst mindestens eine aktive Unterkunft und einen aktiven Kunden anlegen.",
             )
             return
         dialog = BookingDialog(apartments, customers, parent=self)
