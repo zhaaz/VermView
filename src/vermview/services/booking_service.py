@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
 from vermview.models import Apartment, AuditEvent, Booking, Customer
+from vermview.services.availability_service import ensure_booking_available
 from vermview.services.number_sequence_service import next_number
 
 EDITABLE_STATUSES = ("offer", "reserved", "booked")
@@ -52,6 +53,13 @@ class BookingService:
     def create_booking(self, data: BookingData) -> Booking:
         with self._session_factory.begin() as session:
             self._validate(session, data)
+            ensure_booking_available(
+                session,
+                apartment_id=data.apartment_id,
+                start_date=data.arrival_date,
+                end_date=data.departure_date,
+                status=data.status,
+            )
             values = self._booking_values(data)
             booking = Booking(
                 booking_number=next_number(
@@ -79,6 +87,14 @@ class BookingService:
             if booking is None:
                 raise LookupError("Der Vorgang wurde nicht gefunden.")
             self._validate(session, data, current=booking)
+            ensure_booking_available(
+                session,
+                apartment_id=data.apartment_id,
+                start_date=data.arrival_date,
+                end_date=data.departure_date,
+                status=data.status,
+                exclude_booking_id=booking_id,
+            )
             values = self._booking_values(data)
             before = {field: getattr(booking, field) for field in values}
             changes = {

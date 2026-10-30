@@ -14,6 +14,7 @@ Der aktuelle Entwicklungsstand enthält:
 - Kundenverwaltung für Privat- und Firmenkunden mit Kontakt- und Rechnungsanschrift
 - Datenbankgrundlage für Angebote, Reservierungen, Buchungen und Apartment-Sperrzeiten
 - Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
+- inklusive Verfügbarkeitsprüfung und Verwaltung von Apartment-Sperrzeiten
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart

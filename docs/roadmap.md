@@ -30,11 +30,11 @@
 - [x] Datenmodell für Sperrzeiten und transaktionale Vorgangsnummern
 - [x] Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
 - [ ] kontrollierte Statuswechsel und Vorgangshistorie
-- [ ] Datums- und Konfliktprüfung
+- [x] Datums- und Konfliktprüfung
 - [ ] erste Tagesraster-Belegungsansicht
 - [ ] Vorgang per Klick öffnen
 - [ ] Historie im Vorgangsdialog
-- [ ] einfache Verfügbarkeitsprüfung
+- [x] einfache Verfügbarkeitsprüfung
 
 **Abnahme:** Doppelbelegungen werden verhindert und die Kalenderansicht stimmt mit den gespeicherten Daten überein.
 
