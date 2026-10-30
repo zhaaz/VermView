@@ -12,6 +12,7 @@ Der aktuelle Entwicklungsstand enthält:
 - Objektverwaltung mit Anschriften und Gastinformationen
 - Apartmentverwaltung mit verpflichtender Objekt- und Eigentümerzuordnung
 - Kundenverwaltung für Privat- und Firmenkunden mit Kontakt- und Rechnungsanschrift
+- Datenbankgrundlage für Angebote, Reservierungen, Buchungen und Apartment-Sperrzeiten
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart

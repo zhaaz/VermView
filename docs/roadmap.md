@@ -26,13 +26,14 @@
 
 ## Phase 2 – Belegung und Vorgänge
 
-- Angebote, Reservierungen und Buchungen
-- Sperrzeiten
-- Datums- und Konfliktprüfung
-- erste Tagesraster-Belegungsansicht
-- Vorgang per Klick öffnen
-- Historie im Vorgangsdialog
-- einfache Verfügbarkeitsprüfung
+- [x] Datenmodell für Angebote, Reservierungen und Buchungen
+- [x] Datenmodell für Sperrzeiten und transaktionale Vorgangsnummern
+- [ ] Vorgangsverwaltung und Statuswechsel
+- [ ] Datums- und Konfliktprüfung
+- [ ] erste Tagesraster-Belegungsansicht
+- [ ] Vorgang per Klick öffnen
+- [ ] Historie im Vorgangsdialog
+- [ ] einfache Verfügbarkeitsprüfung
 
 **Abnahme:** Doppelbelegungen werden verhindert und die Kalenderansicht stimmt mit den gespeicherten Daten überein.
 

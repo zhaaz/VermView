@@ -1,9 +1,22 @@
 from vermview.models.apartment import Apartment
+from vermview.models.apartment_block import ApartmentBlock
 from vermview.models.audit_event import AuditEvent
 from vermview.models.base import Base
+from vermview.models.booking import Booking
 from vermview.models.customer import Customer
+from vermview.models.number_sequence import NumberSequence
 from vermview.models.owner import Owner
 from vermview.models.property import Property
 
-__all__ = ["Apartment", "AuditEvent", "Base", "Customer", "Owner", "Property"]
+__all__ = [
+    "Apartment",
+    "ApartmentBlock",
+    "AuditEvent",
+    "Base",
+    "Booking",
+    "Customer",
+    "NumberSequence",
+    "Owner",
+    "Property",
+]
 

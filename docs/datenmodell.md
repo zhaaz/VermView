@@ -115,6 +115,9 @@ Diese Tabelle bildet Angebote, Reservierungen, Buchungen und abgeschlossene oder
 | created_at, updated_at | Zeitstempel |
 
 Beträge werden als Dezimalwerte und niemals als Gleitkommazahlen gespeichert.
+Vorgangsnummern werden transaktional über `number_sequences` im Format `V-0001` vergeben.
+Statuswerte, Beträge, Gästezahl und Datumsreihenfolge werden zusätzlich durch
+Datenbank-Constraints abgesichert.
 
 ### apartment_blocks
 
@@ -167,6 +170,9 @@ Audit-Einträge werden über die normale Oberfläche nicht geändert oder gelös
 - Standardsteuersätze, optionale Beherbergungsteuer und lokale Einstellungen
 - sichere Zähler für Vorgangs-, Kunden- und Rechnungsnummern
 - keine Passwörter oder Geheimnisse im Klartext
+
+Die Zähler werden in derselben Datenbanktransaktion wie der zugehörige Vorgang erhöht. Ein
+fehlgeschlagener Speichervorgang verbraucht dadurch keine Nummer.
 
 ## Konfliktregel
 

@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vermview.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from vermview.models.booking import Booking
 
 
 class Customer(TimestampMixin, Base):
@@ -27,6 +32,10 @@ class Customer(TimestampMixin, Base):
     country: Mapped[str] = mapped_column(String(100), default="Deutschland")
     notes: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    bookings: Mapped[list[Booking]] = relationship(
+        back_populates="customer", passive_deletes=True
+    )
 
     @property
     def display_name(self) -> str:

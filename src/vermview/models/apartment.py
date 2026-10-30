@@ -8,6 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from vermview.models.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from vermview.models.apartment_block import ApartmentBlock
+    from vermview.models.booking import Booking
     from vermview.models.owner import Owner
     from vermview.models.property import Property
 
@@ -31,4 +33,10 @@ class Apartment(TimestampMixin, Base):
 
     owner: Mapped[Owner] = relationship(back_populates="apartments")
     property: Mapped[Property] = relationship(back_populates="apartments")
+    bookings: Mapped[list[Booking]] = relationship(
+        back_populates="apartment", passive_deletes=True
+    )
+    blocks: Mapped[list[ApartmentBlock]] = relationship(
+        back_populates="apartment", passive_deletes=True
+    )
 

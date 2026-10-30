@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
-from vermview.models import AuditEvent, Customer
+from vermview.models import AuditEvent, Booking, Customer
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +122,14 @@ class CustomerService:
             customer = session.get(Customer, customer_id)
             if customer is None:
                 raise LookupError("Der Kunde wurde nicht gefunden.")
+            assigned_booking = session.scalar(
+                select(Booking.id).where(Booking.customer_id == customer_id).limit(1)
+            )
+            if assigned_booking is not None:
+                raise ValueError(
+                    "Der Kunde wird bereits in einem Vorgang verwendet und kann nicht gelöscht "
+                    "werden. Bitte den Kunden stattdessen archivieren."
+                )
             customer_number = customer.customer_number
             customer_name = customer.display_name
             session.delete(customer)

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import Apartment, AuditEvent, Owner, Property
+from vermview.models import Apartment, ApartmentBlock, AuditEvent, Booking, Owner, Property
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,6 +278,19 @@ class ApartmentService:
             apartment = session.get(Apartment, apartment_id)
             if apartment is None:
                 raise LookupError("Das Apartment wurde nicht gefunden.")
+            assigned_booking = session.scalar(
+                select(Booking.id).where(Booking.apartment_id == apartment_id).limit(1)
+            )
+            assigned_block = session.scalar(
+                select(ApartmentBlock.id)
+                .where(ApartmentBlock.apartment_id == apartment_id)
+                .limit(1)
+            )
+            if assigned_booking is not None or assigned_block is not None:
+                raise ValueError(
+                    "Das Apartment wird bereits in einem Vorgang oder einer Sperrzeit verwendet "
+                    "und kann nicht gelöscht werden. Bitte das Apartment stattdessen archivieren."
+                )
             code = apartment.code
             name = apartment.name
             session.delete(apartment)
