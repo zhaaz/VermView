@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDateEdit,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QGroupBox,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from vermview.models import Apartment, Booking, Customer
+from vermview.services.booking_service import BookingData
+
+STATUS_OPTIONS = (
+    ("Angebot", "offer"),
+    ("Reservierung", "reserved"),
+    ("Buchung", "booked"),
+)
+
+
+class BookingDialog(QDialog):
+    def __init__(
+        self,
+        apartments: list[Apartment],
+        customers: list[Customer],
+        booking: Booking | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.booking = booking
+        self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
+        self.setMinimumWidth(680)
+        self._build_ui(apartments, customers)
+        if booking is not None:
+            self._load_booking(booking)
+
+    def _build_ui(
+        self, apartments: list[Apartment], customers: list[Customer]
+    ) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setSpacing(16)
+
+        title = QLabel(self.windowTitle(), objectName="DialogTitle")
+        layout.addWidget(title)
+
+        assignment = QGroupBox("Vorgang und Zuordnung")
+        assignment_form = QFormLayout(assignment)
+        self.status = QComboBox()
+        for label, value in STATUS_OPTIONS:
+            self.status.addItem(label, value)
+        self.apartment = QComboBox()
+        for item in apartments:
+            self.apartment.addItem(f"{item.code} – {item.name}", item.id)
+        self.customer = QComboBox()
+        for item in customers:
+            self.customer.addItem(
+                f"{item.customer_number} – {item.display_name}", item.id
+            )
+        assignment_form.addRow("Art*", self.status)
+        assignment_form.addRow("Apartment*", self.apartment)
+        assignment_form.addRow("Kunde*", self.customer)
+        layout.addWidget(assignment)
+
+        stay = QGroupBox("Aufenthalt")
+        stay_form = QFormLayout(stay)
+        self.arrival_date = QDateEdit(QDate.currentDate())
+        self.arrival_date.setCalendarPopup(True)
+        self.arrival_date.setDisplayFormat("dd.MM.yyyy")
+        self.departure_date = QDateEdit(QDate.currentDate().addDays(1))
+        self.departure_date.setCalendarPopup(True)
+        self.departure_date.setDisplayFormat("dd.MM.yyyy")
+        self.guest_name = QLineEdit()
+        self.guest_name.setPlaceholderText("Leer lassen, wenn identisch mit dem Kunden")
+        self.guest_count = QSpinBox()
+        self.guest_count.setRange(1, 100)
+        self.guest_count.setValue(1)
+        stay_form.addRow("Anreise*", self.arrival_date)
+        stay_form.addRow("Abreise*", self.departure_date)
+        stay_form.addRow("Abweichender Gast", self.guest_name)
+        stay_form.addRow("Gäste*", self.guest_count)
+        layout.addWidget(stay)
+
+        commercial = QGroupBox("Vereinbarung")
+        commercial_form = QFormLayout(commercial)
+        self.total_gross = QDoubleSpinBox()
+        self.total_gross.setDecimals(2)
+        self.total_gross.setRange(0, 999_999_999.99)
+        self.total_gross.setSingleStep(10)
+        self.total_gross.setSuffix(" €")
+        self.notes = QPlainTextEdit()
+        self.notes.setPlaceholderText("Interne Notizen zum Vorgang")
+        self.notes.setMaximumHeight(100)
+        commercial_form.addRow("Gesamtpreis brutto*", self.total_gross)
+        commercial_form.addRow("Notizen", self.notes)
+        layout.addWidget(commercial)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Speichern")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        buttons.accepted.connect(self._validate_and_accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _load_booking(self, booking: Booking) -> None:
+        self._select(self.status, booking.status)
+        self._select(self.apartment, booking.apartment_id)
+        self._select(self.customer, booking.customer_id)
+        self.arrival_date.setDate(
+            QDate(booking.arrival_date.year, booking.arrival_date.month, booking.arrival_date.day)
+        )
+        self.departure_date.setDate(
+            QDate(
+                booking.departure_date.year,
+                booking.departure_date.month,
+                booking.departure_date.day,
+            )
+        )
+        self.guest_name.setText(booking.guest_name or "")
+        self.guest_count.setValue(booking.guest_count)
+        self.total_gross.setValue(float(booking.total_gross))
+        self.notes.setPlainText(booking.notes or "")
+
+    @staticmethod
+    def _select(combo: QComboBox, value: object) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
+    def _validate_and_accept(self) -> None:
+        if self.apartment.currentData() is None:
+            self._validation_error(
+                "Bitte zuerst ein aktives Apartment anlegen.", self.apartment
+            )
+            return
+        if self.customer.currentData() is None:
+            self._validation_error("Bitte zuerst einen aktiven Kunden anlegen.", self.customer)
+            return
+        if self.arrival_date.date() > self.departure_date.date():
+            self._validation_error(
+                "Die Abreise darf nicht vor der Anreise liegen.", self.departure_date
+            )
+            return
+        self.accept()
+
+    def _validation_error(self, message: str, field: QWidget) -> None:
+        QMessageBox.warning(self, "Eingabe prüfen", message)
+        field.setFocus()
+
+    def booking_data(self) -> BookingData:
+        return BookingData(
+            apartment_id=self.apartment.currentData(),
+            customer_id=self.customer.currentData(),
+            status=self.status.currentData(),
+            arrival_date=self.arrival_date.date().toPython(),
+            departure_date=self.departure_date.date().toPython(),
+            total_gross=Decimal(str(self.total_gross.value())).quantize(Decimal("0.01")),
+            guest_name=self.guest_name.text().strip() or None,
+            guest_count=self.guest_count.value(),
+            notes=self.notes.toPlainText().strip() or None,
+        )

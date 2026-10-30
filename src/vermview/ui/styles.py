@@ -85,14 +85,15 @@ QGroupBox::title {
     left: 12px;
     padding: 0 5px;
 }
-QLineEdit, QPlainTextEdit, QComboBox {
+QLineEdit, QPlainTextEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
     background: #FFFFFF;
     border: 1px solid #CBD3E1;
     border-radius: 7px;
     padding: 8px 10px;
     selection-background-color: #4F6BED;
 }
-QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus,
+QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border: 1px solid #4F6BED;
 }
 QPushButton {

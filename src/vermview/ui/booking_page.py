@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+from typing import TypeVar
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+from sqlalchemy.orm import Session, sessionmaker
+
+from vermview.models import Apartment, Booking, Customer
+from vermview.services.booking_service import BookingService
+from vermview.services.customer_service import CustomerService
+from vermview.services.property_apartment_service import ApartmentService
+from vermview.ui.booking_dialog import BookingDialog
+
+STATUS_LABELS = {
+    "offer": "Angebot",
+    "reserved": "Reservierung",
+    "booked": "Buchung",
+    "completed": "Abgeschlossen",
+    "cancelled": "Storniert",
+}
+
+Assignment = TypeVar("Assignment", Apartment, Customer)
+
+
+class BookingPage(QWidget):
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        super().__init__()
+        self.service = BookingService(session_factory)
+        self.apartment_service = ApartmentService(session_factory)
+        self.customer_service = CustomerService(session_factory)
+        self._bookings: list[Booking] = []
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 30, 36, 36)
+        layout.setSpacing(14)
+
+        layout.addWidget(QLabel("Vorgänge", objectName="PageTitle"))
+        layout.addWidget(
+            QLabel(
+                "Angebote, Reservierungen und Buchungen verwalten",
+                objectName="PageSubtitle",
+            )
+        )
+
+        toolbar = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Vorgang, Kunde, Gast oder Apartment suchen …")
+        self.search.setClearButtonEnabled(True)
+        self.new_button = QPushButton("+ Neuer Vorgang")
+        self.new_button.setProperty("primary", True)
+        self.edit_button = QPushButton("Bearbeiten")
+        toolbar.addWidget(self.search, 1)
+        toolbar.addWidget(self.edit_button)
+        toolbar.addWidget(self.new_button)
+        layout.addLayout(toolbar)
+
+        self.table = QTableWidget(0, 8)
+        self.table.setHorizontalHeaderLabels(
+            [
+                "Nummer",
+                "Art",
+                "Anreise",
+                "Abreise",
+                "Apartment",
+                "Kunde",
+                "Gast",
+                "Gesamtpreis",
+            ]
+        )
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setVisible(False)
+        header = self.table.horizontalHeader()
+        for column in (0, 1, 2, 3, 7):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        for column in (4, 5, 6):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(self.table, 1)
+
+        self.empty_label = QLabel("Noch keine Vorgänge vorhanden.")
+        self.empty_label.setObjectName("MutedText")
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.empty_label)
+
+        self.search.textChanged.connect(self._apply_filter)
+        self.new_button.clicked.connect(self._create_booking)
+        self.edit_button.clicked.connect(self._edit_booking)
+        self.table.itemDoubleClicked.connect(lambda _item: self._edit_booking())
+        self.table.itemSelectionChanged.connect(self._update_actions)
+        self._update_actions()
+
+    def refresh(self) -> None:
+        self._bookings = self.service.list_bookings()
+        self.table.setRowCount(len(self._bookings))
+        for row, booking in enumerate(self._bookings):
+            values = (
+                booking.booking_number,
+                STATUS_LABELS.get(booking.status, booking.status),
+                booking.arrival_date.strftime("%d.%m.%Y"),
+                booking.departure_date.strftime("%d.%m.%Y"),
+                f"{booking.apartment.code} – {booking.apartment.name}",
+                booking.customer.display_name,
+                booking.guest_name or "",
+                f"{booking.total_gross:.2f} €".replace(".", ","),
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, booking.id)
+                if column == 7:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                self.table.setItem(row, column, item)
+        self._apply_filter()
+        self._update_actions()
+
+    def _apply_filter(self) -> None:
+        needle = self.search.text().strip().casefold()
+        visible_rows = 0
+        for row, booking in enumerate(self._bookings):
+            haystack = " ".join(
+                (
+                    booking.booking_number,
+                    STATUS_LABELS.get(booking.status, booking.status),
+                    booking.apartment.code,
+                    booking.apartment.name,
+                    booking.customer.customer_number,
+                    booking.customer.display_name,
+                    booking.guest_name or "",
+                )
+            ).casefold()
+            hidden = bool(needle and needle not in haystack)
+            self.table.setRowHidden(row, hidden)
+            if not hidden:
+                visible_rows += 1
+        self.empty_label.setVisible(visible_rows == 0)
+
+    def _selected_id(self) -> int | None:
+        row = self.table.currentRow()
+        item = self.table.item(row, 0) if row >= 0 else None
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _update_actions(self) -> None:
+        self.edit_button.setEnabled(self._selected_id() is not None)
+
+    def _active_assignments(self) -> tuple[list[Apartment], list[Customer]]:
+        return self.apartment_service.list_apartments(), self.customer_service.list_customers()
+
+    def _create_booking(self) -> None:
+        apartments, customers = self._active_assignments()
+        if not apartments or not customers:
+            QMessageBox.information(
+                self,
+                "Stammdaten fehlen",
+                "Bitte zuerst mindestens ein aktives Apartment und einen aktiven Kunden anlegen.",
+            )
+            return
+        dialog = BookingDialog(apartments, customers, parent=self)
+        if dialog.exec() == BookingDialog.DialogCode.Accepted:
+            try:
+                self.service.create_booking(dialog.booking_data())
+                self.refresh()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _edit_booking(self) -> None:
+        booking_id = self._selected_id()
+        if booking_id is None:
+            return
+        booking = self.service.get_booking(booking_id)
+        if booking is None:
+            QMessageBox.warning(self, "Nicht gefunden", "Der Vorgang existiert nicht mehr.")
+            self.refresh()
+            return
+        apartments, customers = self._active_assignments()
+        self._include_current(apartments, booking.apartment)
+        self._include_current(customers, booking.customer)
+        dialog = BookingDialog(apartments, customers, booking, self)
+        if dialog.exec() == BookingDialog.DialogCode.Accepted:
+            try:
+                self.service.update_booking(booking_id, dialog.booking_data())
+                self.refresh()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    @staticmethod
+    def _include_current(items: list[Assignment], current: Assignment) -> None:
+        if all(item.id != current.id for item in items):
+            items.append(current)

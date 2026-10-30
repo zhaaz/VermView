@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
 from vermview.ui.apartment_page import ApartmentPage
+from vermview.ui.booking_page import BookingPage
 from vermview.ui.customer_page import CustomerPage
 from vermview.ui.owner_page import OwnerPage
 from vermview.ui.property_page import PropertyPage
@@ -59,7 +60,9 @@ class MainWindow(QMainWindow):
         sidebar, buttons = self._create_sidebar()
         self.pages = QStackedWidget()
         for index, (title, subtitle) in enumerate(PAGES):
-            if title == "Kunden":
+            if title == "Vorgänge":
+                page = BookingPage(self.session_factory)
+            elif title == "Kunden":
                 page = CustomerPage(self.session_factory)
             elif title == "Objekte":
                 page = PropertyPage(self.session_factory)

@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload, sessionmaker
+
+from vermview import __version__
+from vermview.models import Apartment, AuditEvent, Booking, Customer
+from vermview.services.number_sequence_service import next_number
+
+EDITABLE_STATUSES = ("offer", "reserved", "booked")
+
+
+@dataclass(frozen=True, slots=True)
+class BookingData:
+    apartment_id: int
+    customer_id: int
+    status: str
+    arrival_date: date
+    departure_date: date
+    total_gross: Decimal
+    guest_name: str | None
+    guest_count: int
+    notes: str | None
+
+
+class BookingService:
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._session_factory = session_factory
+
+    def list_bookings(self) -> list[Booking]:
+        with self._session_factory() as session:
+            statement = (
+                select(Booking)
+                .options(selectinload(Booking.apartment), selectinload(Booking.customer))
+                .order_by(Booking.arrival_date.desc(), Booking.booking_number.desc())
+            )
+            return list(session.scalars(statement))
+
+    def get_booking(self, booking_id: int) -> Booking | None:
+        with self._session_factory() as session:
+            return session.scalar(
+                select(Booking)
+                .options(selectinload(Booking.apartment), selectinload(Booking.customer))
+                .where(Booking.id == booking_id)
+            )
+
+    def create_booking(self, data: BookingData) -> Booking:
+        with self._session_factory.begin() as session:
+            self._validate(session, data)
+            values = self._booking_values(data)
+            booking = Booking(
+                booking_number=next_number(
+                    session, sequence_name="booking", prefix="V", width=4
+                ),
+                reservation_expires_at=None,
+                payment_status="open",
+                payment_date=None,
+                **values,
+            )
+            session.add(booking)
+            session.flush()
+            self._add_audit(
+                session,
+                action="created",
+                booking=booking,
+                summary=f"Vorgang {booking.booking_number} angelegt",
+                changes=asdict(data),
+            )
+            return booking
+
+    def update_booking(self, booking_id: int, data: BookingData) -> Booking:
+        with self._session_factory.begin() as session:
+            booking = session.get(Booking, booking_id)
+            if booking is None:
+                raise LookupError("Der Vorgang wurde nicht gefunden.")
+            self._validate(session, data, current=booking)
+            values = self._booking_values(data)
+            before = {field: getattr(booking, field) for field in values}
+            changes = {
+                field: {"old": before[field], "new": value}
+                for field, value in values.items()
+                if before[field] != value
+            }
+            for field, value in values.items():
+                setattr(booking, field, value)
+            if changes:
+                self._add_audit(
+                    session,
+                    action="updated",
+                    booking=booking,
+                    summary=f"Vorgang {booking.booking_number} geändert",
+                    changes=changes,
+                )
+            return booking
+
+    @staticmethod
+    def _booking_values(data: BookingData) -> dict:
+        return {
+            **asdict(data),
+            "total_net": data.total_gross,
+            "tax_rate": Decimal("0.00"),
+            "billable_nights": (data.departure_date - data.arrival_date).days,
+        }
+
+    @staticmethod
+    def _validate(
+        session: Session, data: BookingData, *, current: Booking | None = None
+    ) -> None:
+        if data.status not in EDITABLE_STATUSES:
+            raise ValueError("Bitte einen gültigen Vorgangsstatus auswählen.")
+        if data.arrival_date > data.departure_date:
+            raise ValueError("Die Abreise darf nicht vor der Anreise liegen.")
+        if not data.total_gross.is_finite() or data.total_gross < 0:
+            raise ValueError("Der Gesamtpreis darf nicht negativ sein.")
+        if data.guest_count < 1:
+            raise ValueError("Die Gästezahl muss mindestens 1 betragen.")
+
+        apartment = session.get(Apartment, data.apartment_id)
+        current_apartment_id = current.apartment_id if current is not None else None
+        if apartment is None or (
+            not apartment.is_active and apartment.id != current_apartment_id
+        ):
+            raise ValueError("Bitte ein aktives Apartment auswählen.")
+
+        customer = session.get(Customer, data.customer_id)
+        current_customer_id = current.customer_id if current is not None else None
+        if customer is None or (not customer.is_active and customer.id != current_customer_id):
+            raise ValueError("Bitte einen aktiven Kunden auswählen.")
+
+    @staticmethod
+    def _add_audit(
+        session: Session,
+        *,
+        action: str,
+        booking: Booking,
+        summary: str,
+        changes: dict,
+    ) -> None:
+        session.add(
+            AuditEvent(
+                category="booking",
+                action=action,
+                entity_type="booking",
+                entity_id=booking.id,
+                summary=summary,
+                changes_json=json.dumps(changes, ensure_ascii=False, default=str),
+                app_version=__version__,
+            )
+        )

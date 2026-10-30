@@ -28,7 +28,8 @@
 
 - [x] Datenmodell für Angebote, Reservierungen und Buchungen
 - [x] Datenmodell für Sperrzeiten und transaktionale Vorgangsnummern
-- [ ] Vorgangsverwaltung und Statuswechsel
+- [x] Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
+- [ ] kontrollierte Statuswechsel und Vorgangshistorie
 - [ ] Datums- und Konfliktprüfung
 - [ ] erste Tagesraster-Belegungsansicht
 - [ ] Vorgang per Klick öffnen
