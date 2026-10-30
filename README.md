@@ -52,6 +52,21 @@ python -m vermview
 
 `.local-data` wird nicht in Git aufgenommen.
 
+## Künstliche Demo-Daten
+
+Für eine gefahrlose Erprobung kann eine separate Datenbank mit künstlichen Eigentümern,
+Objekten, Apartments und Kunden erzeugt werden:
+
+```powershell
+python -m vermview.demo_data --data-dir "$PWD\.local-data\demo"
+$env:VERMVIEW_DATA_DIR="$PWD\.local-data\demo"
+python -m vermview
+```
+
+Das Zielverzeichnis muss ausdrücklich angegeben werden. Der Befehl verändert keine vorhandene
+Datenbank. Für einen neuen Demo-Stand wird daher ein neues leeres Testverzeichnis verwendet.
+Alle enthaltenen Namen, Anschriften und Kontaktdaten sind erfunden.
+
 ## Tests
 
 ```powershell

@@ -20,7 +20,7 @@
 - [x] Kundenverwaltung mit aufgeschlüsselten Kontakt- und Adressdaten
 - [x] technisches Logging
 - [x] fachliche Audit-Log-Datenstruktur
-- [ ] künstliche Demo-Daten
+- [x] künstliche Demo-Daten
 
 **Abnahme:** Anwendung startet in PyCharm, Daten bleiben nach Neustart erhalten, Stammdaten lassen sich sicher bearbeiten und archivieren.
 
