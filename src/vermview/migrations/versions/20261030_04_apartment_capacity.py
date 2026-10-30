@@ -12,14 +12,21 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("apartments") as batch_op:
-        batch_op.add_column(
-            sa.Column("max_guests", sa.Integer(), nullable=False, server_default="1")
-        )
-        batch_op.create_check_constraint("ck_apartments_max_guests_positive", "max_guests >= 1")
+    # SQLite may leave this Alembic working table behind after an interrupted
+    # batch migration. Revision 04 is still pending in that case, so the real
+    # apartments table remains authoritative.
+    op.execute("DROP TABLE IF EXISTS _alembic_tmp_apartments")
+    op.add_column(
+        "apartments",
+        sa.Column(
+            "max_guests",
+            sa.Integer(),
+            sa.CheckConstraint("max_guests >= 1"),
+            nullable=False,
+            server_default="1",
+        ),
+    )
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("apartments") as batch_op:
-        batch_op.drop_constraint("ck_apartments_max_guests_positive", type_="check")
-        batch_op.drop_column("max_guests")
+    op.drop_column("apartments", "max_guests")
