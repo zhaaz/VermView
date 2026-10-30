@@ -163,3 +163,11 @@ def test_booking_service_validates_inputs_and_allows_existing_archived_assignmen
                 total_gross=Decimal("-0.01"),
             )
         )
+    with pytest.raises(ValueError, match="höchstens 2 Gäste"):
+        service.create_booking(
+            booking_data(
+                apartment_id=apartment_ids[0],
+                customer_id=customer_ids[1],
+                guest_count=3,
+            )
+        )

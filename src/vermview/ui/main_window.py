@@ -27,7 +27,6 @@ from vermview.ui.owner_page import OwnerPage
 from vermview.ui.property_page import PropertyPage
 
 PAGES: tuple[tuple[str, str], ...] = (
-    ("Übersicht", "Aktueller Stand und wichtige Hinweise"),
     ("Belegung", "Kalender und Apartmentbelegung"),
     ("Vorgänge", "Angebote, Reservierungen und Buchungen"),
     ("Kunden", "Kontakt- und Rechnungsdaten"),
@@ -41,9 +40,7 @@ PAGES: tuple[tuple[str, str], ...] = (
 
 
 class MainWindow(QMainWindow):
-    def __init__(
-        self, database_path: Path, session_factory: sessionmaker[Session]
-    ) -> None:
+    def __init__(self, database_path: Path, session_factory: sessionmaker[Session]) -> None:
         super().__init__()
         self.database_path = database_path
         self.session_factory = session_factory
@@ -172,4 +169,3 @@ class MainWindow(QMainWindow):
         label.setWordWrap(True)
         layout.addWidget(label)
         return card
-

@@ -27,9 +27,7 @@ def test_booking_and_block_models_persist_exact_values_and_relationships(tmp_pat
         customer = session.scalar(select(Customer).order_by(Customer.id))
         assert apartment is not None
         assert customer is not None
-        booking_number = next_number(
-            session, sequence_name="booking", prefix="V", width=4
-        )
+        booking_number = next_number(session, sequence_name="booking", prefix="V", width=4)
         session.add(
             Booking(
                 booking_number=booking_number,
@@ -134,9 +132,7 @@ def test_database_constraints_reject_invalid_booking_data_and_referenced_master_
         assert customer_id is not None
         session.add(
             Booking(
-                booking_number=next_number(
-                    session, sequence_name="booking", prefix="V"
-                ),
+                booking_number=next_number(session, sequence_name="booking", prefix="V"),
                 apartment_id=apartment_id,
                 customer_id=customer_id,
                 status="booked",
@@ -213,7 +209,8 @@ def test_upgrade_preserves_existing_master_data(tmp_path) -> None:
         assert connection.scalar(text("SELECT COUNT(*) FROM customers")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM properties")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM apartments")) == 1
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "20261030_03"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "20261030_04"
+        assert connection.scalar(text("SELECT max_guests FROM apartments")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM bookings")) == 0
 
 

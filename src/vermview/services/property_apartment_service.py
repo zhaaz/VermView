@@ -33,6 +33,7 @@ class ApartmentData:
     color: str
     description: str | None
     size_sqm: float | None
+    max_guests: int
     equipment: str | None
     notes: str | None
 
@@ -158,9 +159,7 @@ class PropertyService:
             )
 
     @staticmethod
-    def _ensure_unique_code(
-        session: Session, code: str, *, exclude_id: int | None = None
-    ) -> None:
+    def _ensure_unique_code(session: Session, code: str, *, exclude_id: int | None = None) -> None:
         statement = select(Property.id).where(Property.code == code)
         if exclude_id is not None:
             statement = statement.where(Property.id != exclude_id)
@@ -313,9 +312,7 @@ class ApartmentService:
             raise ValueError("Bitte ein aktives Objekt auswählen.")
 
     @staticmethod
-    def _ensure_unique_code(
-        session: Session, code: str, *, exclude_id: int | None = None
-    ) -> None:
+    def _ensure_unique_code(session: Session, code: str, *, exclude_id: int | None = None) -> None:
         statement = select(Apartment.id).where(Apartment.code == code)
         if exclude_id is not None:
             statement = statement.where(Apartment.id != exclude_id)

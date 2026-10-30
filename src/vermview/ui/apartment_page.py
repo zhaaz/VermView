@@ -65,9 +65,9 @@ class ApartmentPage(QWidget):
         toolbar.addWidget(self.new_button)
         layout.addLayout(toolbar)
 
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(
-            ["Code", "Name", "Objekt", "Eigentümer", "Größe", "Farbe", "Status"]
+            ["Code", "Name", "Objekt", "Eigentümer", "Größe", "Gäste", "Farbe", "Status"]
         )
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -75,7 +75,7 @@ class ApartmentPage(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        for column in (0, 4, 5, 6):
+        for column in (0, 4, 5, 6, 7):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         for column in (1, 2, 3):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
@@ -109,6 +109,7 @@ class ApartmentPage(QWidget):
                 apartment.property.name,
                 apartment.owner.display_name,
                 f"{apartment.size_sqm:g} m²" if apartment.size_sqm is not None else "",
+                str(apartment.max_guests),
                 apartment.color,
                 "Aktiv" if apartment.is_active else "Archiviert",
             )
@@ -116,7 +117,7 @@ class ApartmentPage(QWidget):
                 item = QTableWidgetItem(value)
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, apartment.id)
-                if column == 5:
+                if column == 6:
                     item.setBackground(Qt.GlobalColor.transparent)
                     item.setForeground(Qt.GlobalColor.black)
                 self.table.setItem(row, column, item)
@@ -148,9 +149,7 @@ class ApartmentPage(QWidget):
 
     def _update_actions(self) -> None:
         apartment_id = self._selected_id()
-        apartment = next(
-            (item for item in self._apartments if item.id == apartment_id), None
-        )
+        apartment = next((item for item in self._apartments if item.id == apartment_id), None)
         selected = apartment is not None
         self.edit_button.setEnabled(selected)
         self.archive_button.setEnabled(bool(apartment and apartment.is_active))

@@ -56,6 +56,7 @@ def apartment_data(owner_id: int, property_id: int) -> ApartmentData:
         color="#4F6BED",
         description="Apartment im Erdgeschoss",
         size_sqm=42.5,
+        max_guests=3,
         equipment="Küche, WLAN",
         notes=None,
     )
@@ -73,13 +74,12 @@ def test_property_apartment_assignments_and_archiving_rules(tmp_path) -> None:
     first_owner = owner_service.create_owner(owner_data("Mustermann"))
     second_owner = owner_service.create_owner(owner_data("Musterfrau"))
     property_item = property_service.create_property(property_data())
-    apartment = apartment_service.create_apartment(
-        apartment_data(first_owner.id, property_item.id)
-    )
+    apartment = apartment_service.create_apartment(apartment_data(first_owner.id, property_item.id))
 
     stored = apartment_service.list_apartments()[0]
     assert stored.owner.display_name == "Max Mustermann"
     assert stored.property.name == "Haus Nord"
+    assert stored.max_guests == 3
 
     apartment_service.update_apartment(
         apartment.id, apartment_data(second_owner.id, property_item.id)

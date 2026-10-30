@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -69,11 +70,15 @@ class ApartmentDialog(QDialog):
         self.size_sqm.setRange(0, 10000)
         self.size_sqm.setDecimals(2)
         self.size_sqm.setSpecialValueText("Nicht angegeben")
+        self.max_guests = QSpinBox()
+        self.max_guests.setRange(1, 100)
+        self.max_guests.setValue(1)
         self.color = QLineEdit("#4F6BED")
         self.color.setMaxLength(7)
         color_button = QPushButton("Farbe auswählen")
         color_button.clicked.connect(self._choose_color)
         details_form.addRow("Größe in m²", self.size_sqm)
+        details_form.addRow("Maximale Gäste*", self.max_guests)
         details_form.addRow("Kalenderfarbe", self.color)
         details_form.addRow("", color_button)
         layout.addWidget(details)
@@ -105,6 +110,7 @@ class ApartmentDialog(QDialog):
         self.name.setText(apartment.name)
         self.color.setText(apartment.color)
         self.size_sqm.setValue(apartment.size_sqm or 0)
+        self.max_guests.setValue(apartment.max_guests)
         self.description.setPlainText(apartment.description or "")
         self.equipment.setPlainText(apartment.equipment or "")
         self.notes.setPlainText(apartment.notes or "")
@@ -151,6 +157,7 @@ class ApartmentDialog(QDialog):
             color=self.color.text().strip().upper(),
             description=self.description.toPlainText().strip() or None,
             size_sqm=self.size_sqm.value() or None,
+            max_guests=self.max_guests.value(),
             equipment=self.equipment.toPlainText().strip() or None,
             notes=self.notes.toPlainText().strip() or None,
         )

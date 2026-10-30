@@ -62,9 +62,7 @@ class BookingService:
             )
             values = self._booking_values(data)
             booking = Booking(
-                booking_number=next_number(
-                    session, sequence_name="booking", prefix="V", width=4
-                ),
+                booking_number=next_number(session, sequence_name="booking", prefix="V", width=4),
                 reservation_expires_at=None,
                 payment_status="open",
                 payment_date=None,
@@ -154,9 +152,7 @@ class BookingService:
         }
 
     @staticmethod
-    def _validate(
-        session: Session, data: BookingData, *, current: Booking | None = None
-    ) -> None:
+    def _validate(session: Session, data: BookingData, *, current: Booking | None = None) -> None:
         if data.status not in EDITABLE_STATUSES:
             raise ValueError("Bitte einen gültigen Vorgangsstatus auswählen.")
         if data.arrival_date > data.departure_date:
@@ -168,10 +164,12 @@ class BookingService:
 
         apartment = session.get(Apartment, data.apartment_id)
         current_apartment_id = current.apartment_id if current is not None else None
-        if apartment is None or (
-            not apartment.is_active and apartment.id != current_apartment_id
-        ):
+        if apartment is None or (not apartment.is_active and apartment.id != current_apartment_id):
             raise ValueError("Bitte ein aktives Apartment auswählen.")
+        if data.guest_count > apartment.max_guests:
+            raise ValueError(
+                f"Das Apartment ist für höchstens {apartment.max_guests} Gäste ausgelegt."
+            )
 
         customer = session.get(Customer, data.customer_id)
         current_customer_id = current.customer_id if current is not None else None

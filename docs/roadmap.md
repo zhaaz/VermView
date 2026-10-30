@@ -31,12 +31,15 @@
 - [x] Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
 - [ ] kontrollierte Statuswechsel und Vorgangshistorie
 - [x] Datums- und Konfliktprüfung
-- [ ] erste Tagesraster-Belegungsansicht
-- [ ] Vorgang per Klick öffnen
+- [x] maximale Gästezahl je Apartment
+- [x] schnelle Verfügbarkeitsprüfung nach Zeitraum und Gästezahl
+- [x] Reservierung direkt aus der Verfügbarkeitsprüfung starten
+- [x] erste Tagesraster-Belegungsansicht als Startseite
+- [x] Vorgang per Doppelklick im Kalender öffnen
 - [ ] Historie im Vorgangsdialog
 - [x] einfache Verfügbarkeitsprüfung
 
-**Abnahme:** Doppelbelegungen werden verhindert und die Kalenderansicht stimmt mit den gespeicherten Daten überein.
+**Abnahme:** Doppelbelegungen werden verhindert, die Kalenderansicht stimmt mit den gespeicherten Daten überein und eine Anfrage lässt sich ohne Umweg als Reservierung anlegen.
 
 ## Phase 3 – Dokumente und Rechnungen
 
