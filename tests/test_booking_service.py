@@ -37,7 +37,7 @@ def booking_data(
     )
 
 
-def test_booking_service_creates_updates_lists_and_audits_bookings(tmp_path) -> None:
+def test_booking_service_creates_updates_deletes_lists_and_audits_bookings(tmp_path) -> None:
     data_dir = tmp_path / "booking-service"
     create_demo_data(data_dir)
     session_factory = make_session_factory(
@@ -94,7 +94,9 @@ def test_booking_service_creates_updates_lists_and_audits_bookings(tmp_path) -> 
     assert updated.payment_status == "partial"
     assert updated.payment_date == date(2026, 11, 30)
 
-    assert [item.booking_number for item in service.list_bookings()] == ["V-0002", "V-0001"]
+    service.delete_booking(first.id)
+    assert service.get_booking(first.id) is None
+    assert [item.booking_number for item in service.list_bookings()] == ["V-0002"]
     with session_factory() as session:
         actions = list(
             session.scalars(
@@ -103,7 +105,17 @@ def test_booking_service_creates_updates_lists_and_audits_bookings(tmp_path) -> 
                 .order_by(AuditEvent.id)
             )
         )
-    assert actions == ["created", "created", "updated"]
+    assert actions == ["created", "created", "updated", "deleted"]
+
+    replacement = service.create_booking(
+        booking_data(
+            apartment_id=apartment_ids[0],
+            customer_id=customer_ids[0],
+            arrival_date=date(2027, 2, 1),
+            departure_date=date(2027, 2, 3),
+        )
+    )
+    assert replacement.booking_number == "V-0003"
 
 
 def test_booking_service_validates_inputs_and_allows_existing_archived_assignment(

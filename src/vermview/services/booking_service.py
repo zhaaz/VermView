@@ -114,6 +114,36 @@ class BookingService:
                 )
             return booking
 
+    def delete_booking(self, booking_id: int) -> None:
+        with self._session_factory.begin() as session:
+            booking = session.get(Booking, booking_id)
+            if booking is None:
+                raise LookupError("Der Vorgang wurde nicht gefunden.")
+            snapshot = {
+                "booking_number": booking.booking_number,
+                "apartment_id": booking.apartment_id,
+                "customer_id": booking.customer_id,
+                "status": booking.status,
+                "arrival_date": booking.arrival_date,
+                "departure_date": booking.departure_date,
+                "total_gross": booking.total_gross,
+                "guest_name": booking.guest_name,
+                "guest_count": booking.guest_count,
+                "notes": booking.notes,
+            }
+            session.delete(booking)
+            session.add(
+                AuditEvent(
+                    category="booking",
+                    action="deleted",
+                    entity_type="booking",
+                    entity_id=booking_id,
+                    summary=f"Vorgang {booking.booking_number} gelöscht",
+                    changes_json=json.dumps(snapshot, ensure_ascii=False, default=str),
+                    app_version=__version__,
+                )
+            )
+
     @staticmethod
     def _booking_values(data: BookingData) -> dict:
         return {

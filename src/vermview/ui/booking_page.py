@@ -65,7 +65,9 @@ class BookingPage(QWidget):
         self.new_button = QPushButton("+ Neuer Vorgang")
         self.new_button.setProperty("primary", True)
         self.edit_button = QPushButton("Bearbeiten")
+        self.delete_button = QPushButton("Endgültig löschen")
         toolbar.addWidget(self.search, 1)
+        toolbar.addWidget(self.delete_button)
         toolbar.addWidget(self.edit_button)
         toolbar.addWidget(self.new_button)
         layout.addLayout(toolbar)
@@ -103,6 +105,7 @@ class BookingPage(QWidget):
         self.search.textChanged.connect(self._apply_filter)
         self.new_button.clicked.connect(self._create_booking)
         self.edit_button.clicked.connect(self._edit_booking)
+        self.delete_button.clicked.connect(self._delete_booking)
         self.table.itemDoubleClicked.connect(lambda _item: self._edit_booking())
         self.table.itemSelectionChanged.connect(self._update_actions)
         self._update_actions()
@@ -160,7 +163,9 @@ class BookingPage(QWidget):
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
     def _update_actions(self) -> None:
-        self.edit_button.setEnabled(self._selected_id() is not None)
+        selected = self._selected_id() is not None
+        self.edit_button.setEnabled(selected)
+        self.delete_button.setEnabled(selected)
 
     def _active_assignments(self) -> tuple[list[Apartment], list[Customer]]:
         return self.apartment_service.list_apartments(), self.customer_service.list_customers()
@@ -201,6 +206,33 @@ class BookingPage(QWidget):
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _delete_booking(self) -> None:
+        booking_id = self._selected_id()
+        if booking_id is None:
+            return
+        booking = self.service.get_booking(booking_id)
+        if booking is None:
+            QMessageBox.warning(self, "Nicht gefunden", "Der Vorgang existiert nicht mehr.")
+            self.refresh()
+            return
+        if (
+            QMessageBox.warning(
+                self,
+                "Vorgang endgültig löschen",
+                f"Der Vorgang {booking.booking_number} wird dauerhaft gelöscht. "
+                "Die Vorgangsnummer wird nicht erneut vergeben. Wirklich fortfahren?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            self.service.delete_booking(booking_id)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "Löschen fehlgeschlagen", str(error))
 
     @staticmethod
     def _include_current(items: list[Assignment], current: Assignment) -> None:
