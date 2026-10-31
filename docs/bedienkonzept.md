@@ -46,6 +46,8 @@ Unterkunfts-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 
 - logisch gruppierte Felder
 - Pflichtfelder klar gekennzeichnet
+- Datumsfelder erlauben direkte Tastatureingabe im Format TT.MM.JJJJ und Kalenderauswahl
+- zusammengehörige Felder werden auf kleineren Bildschirmen platzsparend nebeneinander angeordnet
 - sofort verständliche Validierung
 - Speichern nur bei gültigen Daten
 - Warnung bei ungespeicherten Änderungen

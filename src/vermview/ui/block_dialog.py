@@ -3,7 +3,6 @@ from __future__ import annotations
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import (
     QComboBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from vermview.models import Apartment, ApartmentBlock
 from vermview.services.block_service import BlockData
+from vermview.ui.date_input import DateInput
 
 REASON_OPTIONS = (
     ("Reinigung", "cleaning"),
@@ -52,12 +52,8 @@ class BlockDialog(QDialog):
         self.apartment = QComboBox()
         for item in apartments:
             self.apartment.addItem(f"{item.code} – {item.name}", item.id)
-        self.start_date = QDateEdit(QDate.currentDate())
-        self.start_date.setCalendarPopup(True)
-        self.start_date.setDisplayFormat("dd.MM.yyyy")
-        self.end_date = QDateEdit(QDate.currentDate())
-        self.end_date.setCalendarPopup(True)
-        self.end_date.setDisplayFormat("dd.MM.yyyy")
+        self.start_date = DateInput(QDate.currentDate())
+        self.end_date = DateInput(QDate.currentDate())
         self.reason = QComboBox()
         for label, value in REASON_OPTIONS:
             self.reason.addItem(label, value)
@@ -99,6 +95,12 @@ class BlockDialog(QDialog):
     def _validate_and_accept(self) -> None:
         if self.apartment.currentData() is None:
             self._validation_error("Bitte zuerst eine aktive Unterkunft anlegen.", self.apartment)
+            return
+        if not self.start_date.date().isValid():
+            self._validation_error("Bitte den Beginn als TT.MM.JJJJ eingeben.", self.start_date)
+            return
+        if not self.end_date.date().isValid():
+            self._validation_error("Bitte das Ende als TT.MM.JJJJ eingeben.", self.end_date)
             return
         if self.start_date.date() > self.end_date.date():
             self._validation_error("Das Ende darf nicht vor dem Beginn liegen.", self.end_date)

@@ -3,7 +3,6 @@ from __future__ import annotations
 from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDateEdit,
     QDialog,
     QHBoxLayout,
     QHeaderView,
@@ -22,6 +21,7 @@ from vermview.models import Apartment
 from vermview.services.booking_service import BookingService
 from vermview.services.occupancy_service import OccupancyService
 from vermview.services.property_apartment_service import is_unassigned_property
+from vermview.ui.date_input import DateInput
 from vermview.ui.quick_reservation_dialog import QuickReservationDialog
 
 
@@ -56,12 +56,8 @@ class AvailabilityDialog(QDialog):
         )
 
         search = QHBoxLayout()
-        self.arrival = QDateEdit(QDate.currentDate())
-        self.arrival.setCalendarPopup(True)
-        self.arrival.setDisplayFormat("dd.MM.yyyy")
-        self.departure = QDateEdit(QDate.currentDate().addDays(1))
-        self.departure.setCalendarPopup(True)
-        self.departure.setDisplayFormat("dd.MM.yyyy")
+        self.arrival = DateInput(QDate.currentDate())
+        self.departure = DateInput(QDate.currentDate().addDays(1))
         self.guests = QSpinBox()
         self.guests.setRange(1, 100)
         self.check_button = QPushButton("Prüfen")
@@ -110,6 +106,18 @@ class AvailabilityDialog(QDialog):
         self.close_button.clicked.connect(self.accept)
 
     def check_availability(self) -> None:
+        if not self.arrival.date().isValid():
+            QMessageBox.warning(
+                self, "Zeitraum prüfen", "Bitte die Anreise als TT.MM.JJJJ eingeben."
+            )
+            self.arrival.setFocus()
+            return
+        if not self.departure.date().isValid():
+            QMessageBox.warning(
+                self, "Zeitraum prüfen", "Bitte die Abreise als TT.MM.JJJJ eingeben."
+            )
+            self.departure.setFocus()
+            return
         try:
             self._available = self.occupancy_service.find_available_apartments(
                 start_date=self.arrival.date().toPython(),

@@ -5,7 +5,6 @@ from decimal import Decimal
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -27,6 +26,7 @@ from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import BookingData
 from vermview.services.customer_service import CustomerService
 from vermview.ui.customer_dialog import CustomerDialog
+from vermview.ui.date_input import DateInput
 
 STATUS_OPTIONS = (
     ("Angebot", "offer"),
@@ -49,7 +49,8 @@ class BookingDialog(QDialog):
         self.customers = customers
         self.booking = booking
         self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
-        self.setMinimumWidth(680)
+        self.setMinimumSize(760, 560)
+        self.resize(820, 620)
         self._build_ui(apartments, customers)
         if booking is not None:
             self._load_booking(booking)
@@ -79,36 +80,34 @@ class BookingDialog(QDialog):
         layout.addWidget(assignment)
 
         customer_group = QGroupBox("Kundendaten")
-        customer_layout = QVBoxLayout(customer_group)
-        customer_actions = QHBoxLayout()
-        customer_actions.addStretch(1)
+        customer_layout = QHBoxLayout(customer_group)
         self.open_customer_button = QPushButton("Kundendaten öffnen")
-        customer_actions.addWidget(self.open_customer_button)
         self.customer_details = QLabel()
         self.customer_details.setWordWrap(True)
         self.customer_details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        customer_layout.addLayout(customer_actions)
-        customer_layout.addWidget(self.customer_details)
+        customer_layout.addWidget(self.customer_details, 1)
+        customer_layout.addWidget(self.open_customer_button, 0)
         layout.addWidget(customer_group)
 
+        detail_columns = QHBoxLayout()
         stay = QGroupBox("Aufenthalt")
         stay_form = QFormLayout(stay)
-        self.arrival_date = QDateEdit(QDate.currentDate())
-        self.arrival_date.setCalendarPopup(True)
-        self.arrival_date.setDisplayFormat("dd.MM.yyyy")
-        self.departure_date = QDateEdit(QDate.currentDate().addDays(1))
-        self.departure_date.setCalendarPopup(True)
-        self.departure_date.setDisplayFormat("dd.MM.yyyy")
+        self.arrival_date = DateInput(QDate.currentDate())
+        self.departure_date = DateInput(QDate.currentDate().addDays(1))
+        date_row = QHBoxLayout()
+        date_row.addWidget(QLabel("Anreise"))
+        date_row.addWidget(self.arrival_date, 1)
+        date_row.addWidget(QLabel("Abreise"))
+        date_row.addWidget(self.departure_date, 1)
         self.guest_name = QLineEdit()
         self.guest_name.setPlaceholderText("Leer lassen, wenn identisch mit dem Kunden")
         self.guest_count = QSpinBox()
         self.guest_count.setRange(1, 100)
         self.guest_count.setValue(1)
-        stay_form.addRow("Anreise*", self.arrival_date)
-        stay_form.addRow("Abreise*", self.departure_date)
+        stay_form.addRow("Zeitraum*", date_row)
         stay_form.addRow("Abweichender Gast", self.guest_name)
         stay_form.addRow("Gäste*", self.guest_count)
-        layout.addWidget(stay)
+        detail_columns.addWidget(stay, 1)
 
         commercial = QGroupBox("Vereinbarung")
         commercial_form = QFormLayout(commercial)
@@ -119,10 +118,11 @@ class BookingDialog(QDialog):
         self.total_gross.setSuffix(" €")
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("Interne Notizen zum Vorgang")
-        self.notes.setMaximumHeight(100)
+        self.notes.setMaximumHeight(70)
         commercial_form.addRow("Gesamtpreis brutto*", self.total_gross)
         commercial_form.addRow("Notizen", self.notes)
-        layout.addWidget(commercial)
+        detail_columns.addWidget(commercial, 1)
+        layout.addLayout(detail_columns)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -168,6 +168,14 @@ class BookingDialog(QDialog):
         if self.customer.currentData() is None:
             self._validation_error("Bitte zuerst einen aktiven Kunden anlegen.", self.customer)
             return
+        if not self.arrival_date.date().isValid():
+            self._validation_error("Bitte die Anreise als TT.MM.JJJJ eingeben.", self.arrival_date)
+            return
+        if not self.departure_date.date().isValid():
+            self._validation_error(
+                "Bitte die Abreise als TT.MM.JJJJ eingeben.", self.departure_date
+            )
+            return
         if self.arrival_date.date() > self.departure_date.date():
             self._validation_error(
                 "Die Abreise darf nicht vor der Anreise liegen.", self.departure_date
@@ -194,10 +202,10 @@ class BookingDialog(QDialog):
             if part
         )
         rows = [
-            f"{customer.customer_number} · {customer_type} · {customer.display_name}",
+            f"{customer.customer_number} · {customer_type} · {customer.display_name} · "
             f"Ansprechpartner: {customer.contact_person or '–'}",
-            f"E-Mail: {customer.email or '–'}",
-            f"Telefon: {customer.phone or '–'} · Mobil: {customer.mobile or '–'}",
+            f"E-Mail: {customer.email or '–'} · Telefon: {customer.phone or '–'} · "
+            f"Mobil: {customer.mobile or '–'}",
             f"Anschrift: {address or '–'}",
             f"Notizen: {customer.notes or '–'}",
         ]
