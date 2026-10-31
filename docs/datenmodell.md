@@ -158,7 +158,10 @@ diese Angaben als unveränderlicher Snapshot in das jeweilige Dokument übernomm
 | document_hash | Prüfsumme des PDFs |
 | created_at | Zeitstempel |
 
-Rechnungsnummern werden erst bei der endgültigen Ausstellung innerhalb einer Datenbanktransaktion vergeben. Entwürfe erhalten keine endgültige Rechnungsnummer.
+Rechnungsnummern werden erst bei der endgültigen Ausstellung innerhalb einer Datenbanktransaktion
+im Format `R-JJJJ-0001` vergeben. Beim Ausstellen werden Kunden- und Absenderdaten sowie die
+Rechnungsposition unveränderlich gespeichert und eine PDF-Datei mit SHA-256-Prüfsumme erzeugt.
+Der zugrunde liegende Vorgang ist danach gegen Bearbeitung und Löschung geschützt.
 
 ### audit_events
 

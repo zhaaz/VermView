@@ -20,6 +20,7 @@ def test_initial_migration_creates_expected_tables(tmp_path) -> None:
         "bookings",
         "business_profiles",
         "customers",
+        "invoices",
         "number_sequences",
         "owners",
         "properties",
@@ -32,4 +33,4 @@ def test_initial_migration_creates_expected_tables(tmp_path) -> None:
     assert apartment_columns["max_guests"]["nullable"] is False
     with engine.connect() as connection:
         revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert revision == "20261031_05"
+    assert revision == "20261031_06"

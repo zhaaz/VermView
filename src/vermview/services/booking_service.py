@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import Apartment, AuditEvent, Booking, Customer
+from vermview.models import Apartment, AuditEvent, Booking, Customer, Invoice
 from vermview.services.availability_service import ensure_booking_available
 from vermview.services.number_sequence_service import next_number
 
@@ -55,6 +55,13 @@ class BookingService:
                 select(Booking)
                 .options(selectinload(Booking.apartment), selectinload(Booking.customer))
                 .where(Booking.id == booking_id)
+            )
+
+    def has_invoice(self, booking_id: int) -> bool:
+        with self._session_factory() as session:
+            return (
+                session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id))
+                is not None
             )
 
     def list_history(self, booking_id: int) -> list[AuditEvent]:
@@ -104,6 +111,7 @@ class BookingService:
             booking = session.get(Booking, booking_id)
             if booking is None:
                 raise LookupError("Der Vorgang wurde nicht gefunden.")
+            self._ensure_not_invoiced(session, booking_id)
             self._validate(session, data, current=booking)
             ensure_booking_available(
                 session,
@@ -137,6 +145,7 @@ class BookingService:
             booking = session.get(Booking, booking_id)
             if booking is None:
                 raise LookupError("Der Vorgang wurde nicht gefunden.")
+            self._ensure_not_invoiced(session, booking_id)
             snapshot = {
                 "booking_number": booking.booking_number,
                 "apartment_id": booking.apartment_id,
@@ -160,6 +169,14 @@ class BookingService:
                     changes_json=json.dumps(snapshot, ensure_ascii=False, default=str),
                     app_version=__version__,
                 )
+            )
+
+    @staticmethod
+    def _ensure_not_invoiced(session: Session, booking_id: int) -> None:
+        if session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id)) is not None:
+            raise ValueError(
+                "Für diesen Vorgang wurde bereits eine Rechnung ausgestellt. "
+                "Er ist deshalb gegen Änderungen geschützt."
             )
 
     @staticmethod

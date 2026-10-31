@@ -52,9 +52,9 @@
 ## Phase 3 – Dokumente und Rechnungen
 
 - [x] Vermieter-Stammdaten
-- Basis-Rechnungsvorlage
-- transaktionssichere Rechnungsnummern
-- PDF-Erzeugung und unveränderlicher Snapshot
+- [x] Basis-Rechnungsvorlage
+- [x] transaktionssichere Rechnungsnummern
+- [x] PDF-Erzeugung und unveränderlicher Snapshot
 - Angebots-PDF
 - Zahlungsstatus ohne Buchhaltungsfunktion
 
@@ -76,6 +76,8 @@
 - Dashboard
 - Tages-, Wochen- und Monatsnavigation
 - Filter und Suche
+- [x] erste Jahresauswertung nach Unterkunft
+- [x] integrierte Hilfe zum Arbeitsablauf
 - Oberflächenpolitur und Tastaturbedienung
 - PyInstaller-Build
 - Installation und Updatekonzept

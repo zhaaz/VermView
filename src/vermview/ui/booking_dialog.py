@@ -62,12 +62,15 @@ class BookingDialog(QDialog):
         self.customer_service = CustomerService(session_factory)
         self.customers = customers
         self.booking = booking
+        self.is_invoiced = booking is not None and self.booking_service.has_invoice(booking.id)
         self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
         self.setMinimumSize(760, 560)
         self.resize(820, 620)
         self._build_ui(apartments, customers)
         if booking is not None:
             self._load_booking(booking)
+            if self.is_invoiced:
+                self._lock_booking_fields()
 
     def _build_ui(self, apartments: list[Apartment], customers: list[Customer]) -> None:
         layout = QVBoxLayout(self)
@@ -76,6 +79,14 @@ class BookingDialog(QDialog):
 
         title = QLabel(self.windowTitle(), objectName="DialogTitle")
         layout.addWidget(title)
+        if self.is_invoiced:
+            protection_label = QLabel(
+                "Für diesen Vorgang wurde eine Rechnung ausgestellt. "
+                "Die Vorgangsdaten sind geschützt."
+            )
+            protection_label.setWordWrap(True)
+            protection_label.setObjectName("StatusBadge")
+            layout.addWidget(protection_label)
 
         self.tabs = QTabWidget()
         details_tab = QWidget()
@@ -158,19 +169,38 @@ class BookingDialog(QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
-        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Speichern")
+        self.save_button = buttons.button(QDialogButtonBox.StandardButton.Save)
+        self.save_button.setText("Speichern")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
         if self.booking is not None:
             self.delete_button = buttons.addButton(
                 "Vorgang löschen", QDialogButtonBox.ButtonRole.DestructiveRole
             )
             self.delete_button.clicked.connect(self._delete_booking)
+            if self.is_invoiced:
+                self.delete_button.setEnabled(False)
+        if self.is_invoiced:
+            self.save_button.setEnabled(False)
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
         self.customer.currentIndexChanged.connect(self._update_customer_details)
         self.open_customer_button.clicked.connect(self._open_customer)
         layout.addWidget(buttons)
         self._update_customer_details()
+
+    def _lock_booking_fields(self) -> None:
+        for field in (
+            self.status,
+            self.apartment,
+            self.customer,
+            self.arrival_date,
+            self.departure_date,
+            self.guest_name,
+            self.guest_count,
+            self.total_gross,
+            self.notes,
+        ):
+            field.setEnabled(False)
 
     def _add_history_tab(self) -> None:
         history_tab = QWidget()

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -30,6 +30,7 @@ from vermview.services.property_apartment_service import ApartmentService
 from vermview.ui.availability_dialog import AvailabilityDialog
 from vermview.ui.block_dialog import REASON_OPTIONS, BlockDialog
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
+from vermview.ui.date_input import DateInput
 
 REASON_LABELS = dict((value, label) for label, value in REASON_OPTIONS)
 STATUS_LABELS = {
@@ -106,6 +107,16 @@ class OccupancyPage(QWidget):
         calendar_actions.addStretch(1)
         calendar_actions.addWidget(self.period_label)
         layout.addLayout(calendar_actions)
+
+        jump_actions = QHBoxLayout()
+        jump_actions.addWidget(QLabel("Zu Tag oder Monat springen:"))
+        self.jump_date = DateInput(QDate.currentDate())
+        self.jump_date.setMaximumWidth(150)
+        self.jump_button = QPushButton("Springen")
+        jump_actions.addWidget(self.jump_date)
+        jump_actions.addWidget(self.jump_button)
+        jump_actions.addStretch(1)
+        layout.addLayout(jump_actions)
         layout.addWidget(
             QLabel(
                 "Gelb: Angebot · Unterkunftsfarbe: Reservierung · Dunkel: Buchung · "
@@ -114,23 +125,55 @@ class OccupancyPage(QWidget):
             )
         )
 
+        self.accommodation_table = QTableWidget()
+        self.accommodation_table.setColumnCount(1)
+        self.accommodation_table.setHorizontalHeaderLabels(["Unterkunft"])
+        self.accommodation_table.setFixedWidth(285)
+        self.accommodation_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.accommodation_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.accommodation_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.accommodation_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.accommodation_table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.accommodation_table.verticalHeader().setVisible(False)
+        self.accommodation_table.horizontalHeader().setStretchLastSection(True)
+        self.accommodation_table.horizontalHeader().setFixedHeight(48)
+
         self.calendar = QTableWidget()
         self.calendar.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.calendar.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.calendar.verticalHeader().setVisible(False)
+        self.calendar.horizontalHeader().setFixedHeight(48)
         self.calendar.setAlternatingRowColors(False)
         self.calendar.setWordWrap(False)
         self.calendar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.calendar.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.calendar.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        layout.addWidget(self.calendar, 1)
+        calendar_tables = QHBoxLayout()
+        calendar_tables.setSpacing(0)
+        accommodation_column = QVBoxLayout()
+        accommodation_column.setContentsMargins(0, 0, 0, 0)
+        accommodation_column.setSpacing(0)
+        accommodation_column.addWidget(self.accommodation_table, 1)
+        scrollbar_spacer = QWidget()
+        scrollbar_spacer.setFixedHeight(self.calendar.horizontalScrollBar().sizeHint().height())
+        accommodation_column.addWidget(scrollbar_spacer)
+        calendar_tables.addLayout(accommodation_column)
+        calendar_tables.addWidget(self.calendar, 1)
+        layout.addLayout(calendar_tables, 1)
 
         self.availability_button.clicked.connect(self._open_availability)
         self.previous_button.clicked.connect(lambda: self._move_calendar(-1))
         self.today_button.clicked.connect(self._show_today)
         self.next_button.clicked.connect(lambda: self._move_calendar(1))
         self.period.currentIndexChanged.connect(self._refresh_calendar)
+        self.jump_button.clicked.connect(self._jump_to_date)
         self.calendar.itemDoubleClicked.connect(self._open_calendar_item)
+        self.calendar.verticalScrollBar().valueChanged.connect(
+            self.accommodation_table.verticalScrollBar().setValue
+        )
+        self.accommodation_table.verticalScrollBar().valueChanged.connect(
+            self.calendar.verticalScrollBar().setValue
+        )
         return tab
 
     def _build_blocks_tab(self) -> QWidget:
@@ -197,32 +240,52 @@ class OccupancyPage(QWidget):
 
     def _move_calendar(self, direction: int) -> None:
         self._calendar_start += timedelta(days=direction * 7)
+        self.jump_date.setDate(
+            QDate(
+                self._calendar_start.year,
+                self._calendar_start.month,
+                self._calendar_start.day,
+            )
+        )
         self._refresh_calendar()
 
     def _show_today(self) -> None:
         self._calendar_start = date.today()
+        self.jump_date.setDate(QDate.currentDate())
+        self._refresh_calendar()
+
+    def _jump_to_date(self) -> None:
+        if not self.jump_date.date().isValid():
+            QMessageBox.warning(self, "Datum prüfen", "Bitte ein Datum als TT.MM.JJJJ eingeben.")
+            return
+        self._calendar_start = self.jump_date.date().toPython()
         self._refresh_calendar()
 
     def _refresh_calendar(self) -> None:
         days = self._calendar_days()
         end = self._calendar_start + timedelta(days=days - 1)
         data = self.occupancy_service.calendar_data(start_date=self._calendar_start, end_date=end)
-        self.period_label.setText(f"{self._calendar_start:%d.%m.%Y} – {end:%d.%m.%Y}")
+        year_label = (
+            str(self._calendar_start.year)
+            if self._calendar_start.year == end.year
+            else f"{self._calendar_start.year}–{end.year}"
+        )
+        self.period_label.setText(
+            f"Jahr {year_label} · {self._calendar_start:%d.%m.%Y} – {end:%d.%m.%Y}"
+        )
+        self.accommodation_table.clearContents()
+        self.accommodation_table.setRowCount(len(data.apartments))
         self.calendar.clear()
         self.calendar.setRowCount(len(data.apartments))
-        self.calendar.setColumnCount(days + 1)
+        self.calendar.setColumnCount(days)
         self.calendar.setHorizontalHeaderLabels(
-            ["Unterkunft"]
-            + [
+            [
                 f"{GERMAN_WEEKDAYS[(self._calendar_start + timedelta(days=offset)).weekday()]}\n"
                 f"{(self._calendar_start + timedelta(days=offset)):%d.%m.}"
                 for offset in range(days)
             ]
         )
-        self.calendar.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.ResizeMode.ResizeToContents
-        )
-        for column in range(1, days + 1):
+        for column in range(days):
             self.calendar.setColumnWidth(column, 54)
         rows = {item.id: row for row, item in enumerate(data.apartments)}
         for row, apartment in enumerate(data.apartments):
@@ -230,7 +293,11 @@ class OccupancyPage(QWidget):
                 f"{apartment.code} – {apartment.name}  ·  max. {apartment.max_guests}"
             )
             label.setData(Qt.ItemDataRole.UserRole, ("apartment", apartment.id))
-            self.calendar.setItem(row, 0, label)
+            color = QColor(apartment.color)
+            label.setBackground(color)
+            label.setForeground(QColor("#FFFFFF") if color.lightness() < 145 else QColor("#172033"))
+            self.accommodation_table.setItem(row, 0, label)
+            self.accommodation_table.setRowHeight(row, 28)
             self.calendar.setRowHeight(row, 28)
         for booking in data.bookings:
             if booking.status != "cancelled" and booking.apartment_id in rows:
@@ -254,7 +321,7 @@ class OccupancyPage(QWidget):
         )
         current = start
         while current <= end:
-            column = (current - self._calendar_start).days + 1
+            column = (current - self._calendar_start).days
             item = QTableWidgetItem(booking.booking_number if current == start else "")
             item.setData(Qt.ItemDataRole.UserRole, ("booking", booking.id))
             item.setToolTip(tooltip)
@@ -269,7 +336,7 @@ class OccupancyPage(QWidget):
         end = min(block.end_date, self._calendar_start + timedelta(days=days - 1))
         current = start
         while current <= end:
-            column = (current - self._calendar_start).days + 1
+            column = (current - self._calendar_start).days
             item = QTableWidgetItem("Sperre" if current == start else "")
             item.setData(Qt.ItemDataRole.UserRole, ("block", block.id))
             item.setToolTip(

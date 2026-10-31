@@ -15,6 +15,9 @@ Der aktuelle Entwicklungsstand enthält:
 - Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
 - geführte Statuswechsel mit sichtbarer Vorgangshistorie
 - eigene Stammdaten für spätere Angebote und Rechnungen
+- fixierte Unterkunftsspalte, Jahreshinweis und Datumssprung im Belegungskalender
+- Rechnungserstellung mit fortlaufender Nummer, Daten-Snapshots und PDF-Ausgabe
+- Jahresauswertung nach Unterkunft und integrierte Hilfe zum Arbeitsablauf
 - inklusive Verfügbarkeitsprüfung und Verwaltung von Apartment-Sperrzeiten
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
