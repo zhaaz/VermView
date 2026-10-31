@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
@@ -11,17 +11,22 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import BookingData
+from vermview.services.customer_service import CustomerService
+from vermview.ui.customer_dialog import CustomerDialog
 
 STATUS_OPTIONS = (
     ("Angebot", "offer"),
@@ -33,12 +38,15 @@ STATUS_OPTIONS = (
 class BookingDialog(QDialog):
     def __init__(
         self,
+        session_factory: sessionmaker[Session],
         apartments: list[Apartment],
         customers: list[Customer],
         booking: Booking | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self.customer_service = CustomerService(session_factory)
+        self.customers = customers
         self.booking = booking
         self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
         self.setMinimumWidth(680)
@@ -69,6 +77,19 @@ class BookingDialog(QDialog):
         assignment_form.addRow("Unterkunft*", self.apartment)
         assignment_form.addRow("Kunde*", self.customer)
         layout.addWidget(assignment)
+
+        customer_group = QGroupBox("Kundendaten")
+        customer_layout = QVBoxLayout(customer_group)
+        customer_actions = QHBoxLayout()
+        customer_actions.addStretch(1)
+        self.open_customer_button = QPushButton("Kundendaten öffnen")
+        customer_actions.addWidget(self.open_customer_button)
+        self.customer_details = QLabel()
+        self.customer_details.setWordWrap(True)
+        self.customer_details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        customer_layout.addLayout(customer_actions)
+        customer_layout.addWidget(self.customer_details)
+        layout.addWidget(customer_group)
 
         stay = QGroupBox("Aufenthalt")
         stay_form = QFormLayout(stay)
@@ -110,7 +131,10 @@ class BookingDialog(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
+        self.customer.currentIndexChanged.connect(self._update_customer_details)
+        self.open_customer_button.clicked.connect(self._open_customer)
         layout.addWidget(buttons)
+        self._update_customer_details()
 
     def _load_booking(self, booking: Booking) -> None:
         self._select(self.status, booking.status)
@@ -150,6 +174,59 @@ class BookingDialog(QDialog):
             )
             return
         self.accept()
+
+    def _selected_customer(self) -> Customer | None:
+        customer_id = self.customer.currentData()
+        return next((item for item in self.customers if item.id == customer_id), None)
+
+    def _update_customer_details(self) -> None:
+        customer = self._selected_customer()
+        self.open_customer_button.setEnabled(customer is not None)
+        if customer is None:
+            self.customer_details.setText("Kein Kunde ausgewählt.")
+            return
+        customer_type = "Firma" if customer.customer_type == "company" else "Privatperson"
+        address_line = " ".join(part for part in (customer.street, customer.house_number) if part)
+        city_line = " ".join(part for part in (customer.postal_code, customer.city) if part)
+        address = ", ".join(
+            part
+            for part in (address_line, customer.address_extra, city_line, customer.country)
+            if part
+        )
+        rows = [
+            f"{customer.customer_number} · {customer_type} · {customer.display_name}",
+            f"Ansprechpartner: {customer.contact_person or '–'}",
+            f"E-Mail: {customer.email or '–'}",
+            f"Telefon: {customer.phone or '–'} · Mobil: {customer.mobile or '–'}",
+            f"Anschrift: {address or '–'}",
+            f"Notizen: {customer.notes or '–'}",
+        ]
+        self.customer_details.setText("\n".join(rows))
+
+    def _open_customer(self) -> None:
+        customer = self._selected_customer()
+        if customer is None:
+            return
+        current = self.customer_service.get_customer(customer.id)
+        if current is None:
+            QMessageBox.warning(self, "Nicht gefunden", "Der Kunde existiert nicht mehr.")
+            return
+        dialog = CustomerDialog(current, self)
+        if dialog.exec() == CustomerDialog.DialogCode.Accepted:
+            try:
+                updated = self.customer_service.update_customer(current.id, dialog.customer_data())
+                index = self.customer.findData(updated.id)
+                self.customers = [
+                    updated if item.id == updated.id else item for item in self.customers
+                ]
+                if index >= 0:
+                    self.customer.setItemText(
+                        index,
+                        f"{updated.customer_number} – {updated.display_name}",
+                    )
+                self._update_customer_details()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
 
     def _validation_error(self, message: str, field: QWidget) -> None:
         QMessageBox.warning(self, "Eingabe prüfen", message)

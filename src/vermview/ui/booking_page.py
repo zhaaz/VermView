@@ -38,6 +38,7 @@ Assignment = TypeVar("Assignment", Apartment, Customer)
 class BookingPage(QWidget):
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         super().__init__()
+        self.session_factory = session_factory
         self.service = BookingService(session_factory)
         self.apartment_service = ApartmentService(session_factory)
         self.customer_service = CustomerService(session_factory)
@@ -179,7 +180,7 @@ class BookingPage(QWidget):
                 "Bitte zuerst mindestens eine aktive Unterkunft und einen aktiven Kunden anlegen.",
             )
             return
-        dialog = BookingDialog(apartments, customers, parent=self)
+        dialog = BookingDialog(self.session_factory, apartments, customers, parent=self)
         if dialog.exec() == BookingDialog.DialogCode.Accepted:
             try:
                 self.service.create_booking(dialog.booking_data())
@@ -199,7 +200,7 @@ class BookingPage(QWidget):
         apartments, customers = self._active_assignments()
         self._include_current(apartments, booking.apartment)
         self._include_current(customers, booking.customer)
-        dialog = BookingDialog(apartments, customers, booking, self)
+        dialog = BookingDialog(self.session_factory, apartments, customers, booking, self)
         if dialog.exec() == BookingDialog.DialogCode.Accepted:
             try:
                 self.service.update_booking(booking_id, dialog.booking_data())

@@ -2,20 +2,17 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QDateEdit,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -24,15 +21,15 @@ from PySide6.QtWidgets import (
 )
 from sqlalchemy.orm import Session, sessionmaker
 
-from vermview.models import Apartment, ApartmentBlock, Booking
+from vermview.models import ApartmentBlock, Booking
 from vermview.services.block_service import BlockService
 from vermview.services.booking_service import BookingService
 from vermview.services.customer_service import CustomerService
 from vermview.services.occupancy_service import OccupancyService
-from vermview.services.property_apartment_service import ApartmentService, is_unassigned_property
+from vermview.services.property_apartment_service import ApartmentService
+from vermview.ui.availability_dialog import AvailabilityDialog
 from vermview.ui.block_dialog import REASON_OPTIONS, BlockDialog
 from vermview.ui.booking_dialog import BookingDialog
-from vermview.ui.quick_reservation_dialog import QuickReservationDialog
 
 REASON_LABELS = dict((value, label) for label, value in REASON_OPTIONS)
 STATUS_LABELS = {
@@ -53,7 +50,6 @@ class OccupancyPage(QWidget):
         self.block_service = BlockService(session_factory)
         self.apartment_service = ApartmentService(session_factory)
         self.customer_service = CustomerService(session_factory)
-        self._available_apartments: list[Apartment] = []
         self._blocks: list[ApartmentBlock] = []
         self._calendar_start = date.today()
         self._build_ui()
@@ -81,56 +77,9 @@ class OccupancyPage(QWidget):
         layout.setContentsMargins(0, 12, 0, 0)
         layout.setSpacing(12)
 
-        availability = QGroupBox("Freie Unterkunft finden")
-        search_layout = QHBoxLayout(availability)
-        self.arrival = QDateEdit(QDate.currentDate())
-        self.arrival.setCalendarPopup(True)
-        self.arrival.setDisplayFormat("dd.MM.yyyy")
-        self.departure = QDateEdit(QDate.currentDate().addDays(1))
-        self.departure.setCalendarPopup(True)
-        self.departure.setDisplayFormat("dd.MM.yyyy")
-        self.guests = QSpinBox()
-        self.guests.setRange(1, 100)
-        self.check_button = QPushButton("Verfügbarkeit prüfen")
-        self.check_button.setProperty("primary", True)
-        for label, widget in (
-            ("Anreise", self.arrival),
-            ("Abreise", self.departure),
-            ("Gäste", self.guests),
-        ):
-            search_layout.addWidget(QLabel(label))
-            search_layout.addWidget(widget)
-        search_layout.addWidget(self.check_button)
-        search_layout.addStretch(1)
-        layout.addWidget(availability)
-
-        self.result_table = QTableWidget(0, 4)
-        self.result_table.setHorizontalHeaderLabels(
-            ["Freie Unterkunft", "Objekt", "Max. Gäste", "Größe"]
-        )
-        self.result_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.result_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.result_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.result_table.verticalHeader().setVisible(False)
-        self.result_table.setMaximumHeight(180)
-        result_header = self.result_table.horizontalHeader()
-        result_header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        result_header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        for column in (2, 3):
-            result_header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
-        self.result_table.hide()
-        result_actions = QHBoxLayout()
-        self.result_label = QLabel(objectName="MutedText")
-        self.reserve_button = QPushButton("Reservierung starten")
-        self.reserve_button.setProperty("primary", True)
-        self.reserve_button.setEnabled(False)
-        self.reserve_button.hide()
-        result_actions.addWidget(self.result_label, 1)
-        result_actions.addWidget(self.reserve_button)
-        layout.addWidget(self.result_table)
-        layout.addLayout(result_actions)
-
         calendar_actions = QHBoxLayout()
+        self.availability_button = QPushButton("Verfügbarkeit prüfen")
+        self.availability_button.setProperty("primary", True)
         self.previous_button = QPushButton("‹ Zurück")
         self.today_button = QPushButton("Heute")
         self.next_button = QPushButton("Weiter ›")
@@ -139,6 +88,8 @@ class OccupancyPage(QWidget):
             self.period.addItem(label, days)
         self.period.setCurrentIndex(1)
         self.period_label = QLabel()
+        calendar_actions.addWidget(self.availability_button)
+        calendar_actions.addSpacing(12)
         for widget in (self.previous_button, self.today_button, self.next_button, self.period):
             calendar_actions.addWidget(widget)
         calendar_actions.addStretch(1)
@@ -158,12 +109,12 @@ class OccupancyPage(QWidget):
         self.calendar.verticalHeader().setVisible(False)
         self.calendar.setAlternatingRowColors(False)
         self.calendar.setWordWrap(False)
+        self.calendar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.calendar.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.calendar.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         layout.addWidget(self.calendar, 1)
 
-        self.check_button.clicked.connect(self._check_availability)
-        self.result_table.itemSelectionChanged.connect(self._update_reserve_action)
-        self.result_table.itemDoubleClicked.connect(lambda _item: self._start_reservation())
-        self.reserve_button.clicked.connect(self._start_reservation)
+        self.availability_button.clicked.connect(self._open_availability)
         self.previous_button.clicked.connect(lambda: self._move_calendar(-1))
         self.today_button.clicked.connect(self._show_today)
         self.next_button.clicked.connect(lambda: self._move_calendar(1))
@@ -221,73 +172,14 @@ class OccupancyPage(QWidget):
         self._refresh_calendar()
         self._refresh_blocks()
 
-    def _check_availability(self) -> None:
-        try:
-            self._available_apartments = self.occupancy_service.find_available_apartments(
-                start_date=self.arrival.date().toPython(),
-                end_date=self.departure.date().toPython(),
-                guest_count=self.guests.value(),
-            )
-        except ValueError as error:
-            QMessageBox.warning(self, "Zeitraum prüfen", str(error))
-            return
-        self.result_table.setRowCount(len(self._available_apartments))
-        for row, apartment in enumerate(self._available_apartments):
-            values = (
-                f"{apartment.code} – {apartment.name}",
-                "" if is_unassigned_property(apartment.property) else apartment.property.name,
-                str(apartment.max_guests),
-                f"{apartment.size_sqm:g} m²" if apartment.size_sqm else "",
-            )
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if column == 0:
-                    item.setData(Qt.ItemDataRole.UserRole, apartment.id)
-                self.result_table.setItem(row, column, item)
-        self.result_table.show()
-        self.reserve_button.show()
-        count = len(self._available_apartments)
-        self.result_label.setText(
-            (
-                f"{count} passende freie Unterkünfte gefunden."
-                if count != 1
-                else "1 passende freie Unterkunft gefunden."
-            )
-            if count
-            else "Für diesen Zeitraum und die Gästezahl ist keine Unterkunft frei."
-        )
-        if count:
-            self.result_table.selectRow(0)
-        self._update_reserve_action()
+    def _open_availability(self) -> None:
+        dialog = AvailabilityDialog(self.session_factory, self)
+        dialog.reservation_created.connect(self._show_created_reservation)
+        dialog.exec()
 
-    def _update_reserve_action(self) -> None:
-        self.reserve_button.setEnabled(self.result_table.currentRow() >= 0)
-
-    def _start_reservation(self) -> None:
-        row = self.result_table.currentRow()
-        if row < 0 or row >= len(self._available_apartments):
-            return
-        dialog = QuickReservationDialog(
-            self.session_factory,
-            self._available_apartments[row],
-            self.arrival.date().toPython(),
-            self.departure.date().toPython(),
-            self.guests.value(),
-            self,
-        )
-        if dialog.exec() == QuickReservationDialog.DialogCode.Accepted:
-            try:
-                booking = self.booking_service.create_booking(dialog.booking_data())
-                self._calendar_start = booking.arrival_date - timedelta(days=3)
-                self._refresh_calendar()
-                self._check_availability()
-                QMessageBox.information(
-                    self,
-                    "Reservierung gespeichert",
-                    f"Die Reservierung {booking.booking_number} wurde angelegt.",
-                )
-            except Exception as error:
-                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+    def _show_created_reservation(self, booking: Booking) -> None:
+        self._calendar_start = booking.arrival_date - timedelta(days=3)
+        self._refresh_calendar()
 
     def _calendar_days(self) -> int:
         return int(self.period.currentData() or 28)
@@ -327,7 +219,7 @@ class OccupancyPage(QWidget):
             )
             label.setData(Qt.ItemDataRole.UserRole, ("apartment", apartment.id))
             self.calendar.setItem(row, 0, label)
-            self.calendar.setRowHeight(row, 38)
+            self.calendar.setRowHeight(row, 28)
         for booking in data.bookings:
             if booking.status != "cancelled" and booking.apartment_id in rows:
                 self._paint_booking(rows[booking.apartment_id], booking, days)
@@ -391,7 +283,7 @@ class OccupancyPage(QWidget):
             apartments.append(booking.apartment)
         if all(entry.id != booking.customer.id for entry in customers):
             customers.append(booking.customer)
-        dialog = BookingDialog(apartments, customers, booking, self)
+        dialog = BookingDialog(self.session_factory, apartments, customers, booking, self)
         if dialog.exec() == BookingDialog.DialogCode.Accepted:
             try:
                 self.booking_service.update_booking(booking.id, dialog.booking_data())

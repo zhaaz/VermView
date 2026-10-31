@@ -30,6 +30,7 @@ Objekte und Eigentümer werden als optionale Informationen direkt im Unterkunfts
 - Unterkünfte als feste Zeilen
 - Tage als Spalten
 - horizontales Scrollen durch den Zeitraum
+- kompakte Zeilen für den gleichzeitigen Überblick über möglichst viele Unterkünfte
 - erste Ansicht mit Tagesraster; Wochen- und Monatszoom folgen
 - farbige Balken anhand der Apartmentfarbe
 - zusätzlicher Status durch Symbol, Kontur oder Muster, damit Farbe nicht die einzige Information ist
@@ -41,7 +42,7 @@ Objekte und Eigentümer werden als optionale Informationen direkt im Unterkunfts
 
 ## Dialoge
 
-Apartment-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
+Unterkunfts-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 
 - logisch gruppierte Felder
 - Pflichtfelder klar gekennzeichnet
@@ -49,12 +50,15 @@ Apartment-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 - Speichern nur bei gültigen Daten
 - Warnung bei ungespeicherten Änderungen
 - Historie eines Vorgangs in einem eigenen Reiter
+- vollständige Kundenzusammenfassung im Vorgang und direkter Zugang zum Kundendialog
 - archivierte Stammdaten gezielt anzeigen und reaktivieren
 - endgültiges Löschen nur nach deutlicher Bestätigung und bei unbenutzten Datensätzen
 
 ## Verfügbarkeitsprüfung
 
-Nach Eingabe von Anreise und Abreise werden Unterkünfte in drei Gruppen angezeigt:
+Die Verfügbarkeitsprüfung öffnet ein eigenes Fenster, damit der Kalender den verfügbaren Platz vollständig nutzen kann. Nach Eingabe von Anreise, Abreise und Gästezahl werden passende freie Unterkünfte angezeigt und können direkt reserviert werden.
+
+Die Prüfung unterscheidet fachlich:
 
 - verfügbar
 - durch Reservierung oder Buchung belegt

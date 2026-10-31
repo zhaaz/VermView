@@ -67,14 +67,19 @@ class MainWindow(QMainWindow):
             self.pages.addWidget(page)
 
         for index, button in enumerate(buttons):
-            button.clicked.connect(
-                lambda checked=False, page=index: self.pages.setCurrentIndex(page)
-            )
+            button.clicked.connect(lambda checked=False, page=index: self._show_page(page))
 
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
         buttons[0].setChecked(True)
+
+    def _show_page(self, index: int) -> None:
+        self.pages.setCurrentIndex(index)
+        page = self.pages.currentWidget()
+        refresh = getattr(page, "refresh", None)
+        if callable(refresh):
+            refresh()
 
     def _create_sidebar(self) -> tuple[QFrame, list[QPushButton]]:
         sidebar = QFrame(objectName="Sidebar")
