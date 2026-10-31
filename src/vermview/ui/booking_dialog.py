@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from decimal import Decimal
 
 from PySide6.QtCore import QDate, Qt
@@ -56,6 +57,10 @@ class BookingDialog(QDialog):
         customers: list[Customer],
         booking: Booking | None = None,
         parent: QWidget | None = None,
+        *,
+        initial_apartment_id: int | None = None,
+        initial_arrival_date: date | None = None,
+        initial_departure_date: date | None = None,
     ) -> None:
         super().__init__(parent)
         self.booking_service = BookingService(session_factory)
@@ -71,6 +76,12 @@ class BookingDialog(QDialog):
             self._load_booking(booking)
             if self.is_invoiced:
                 self._lock_booking_fields()
+        else:
+            self._load_initial_values(
+                apartment_id=initial_apartment_id,
+                arrival_date=initial_arrival_date,
+                departure_date=initial_departure_date,
+            )
 
     def _build_ui(self, apartments: list[Apartment], customers: list[Customer]) -> None:
         layout = QVBoxLayout(self)
@@ -269,6 +280,20 @@ class BookingDialog(QDialog):
         self.guest_count.setValue(booking.guest_count)
         self.total_gross.setValue(float(booking.total_gross))
         self.notes.setPlainText(booking.notes or "")
+
+    def _load_initial_values(
+        self,
+        *,
+        apartment_id: int | None,
+        arrival_date: date | None,
+        departure_date: date | None,
+    ) -> None:
+        if apartment_id is not None:
+            self._select(self.apartment, apartment_id)
+        if arrival_date is not None:
+            self.arrival_date.setDate(QDate(*arrival_date.timetuple()[:3]))
+        if departure_date is not None:
+            self.departure_date.setDate(QDate(*departure_date.timetuple()[:3]))
 
     @staticmethod
     def _select(combo: QComboBox, value: object) -> None:

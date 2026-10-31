@@ -120,7 +120,7 @@ class OccupancyPage(QWidget):
         layout.addWidget(
             QLabel(
                 "Gelb: Angebot · Unterkunftsfarbe: Reservierung · Dunkel: Buchung · "
-                "Grau: Sperre · Doppelklick öffnet den Vorgang",
+                "Grau: Sperre · Doppelklick öffnet oder erstellt einen Vorgang",
                 objectName="MutedText",
             )
         )
@@ -299,12 +299,31 @@ class OccupancyPage(QWidget):
             self.accommodation_table.setItem(row, 0, label)
             self.accommodation_table.setRowHeight(row, 28)
             self.calendar.setRowHeight(row, 28)
+            row_color = self._calendar_row_color(color)
+            for column in range(days):
+                cell_date = self._calendar_start + timedelta(days=column)
+                item = QTableWidgetItem()
+                item.setData(
+                    Qt.ItemDataRole.UserRole,
+                    ("empty", apartment.id, cell_date),
+                )
+                item.setBackground(row_color)
+                self.calendar.setItem(row, column, item)
         for booking in data.bookings:
             if booking.status != "cancelled" and booking.apartment_id in rows:
                 self._paint_booking(rows[booking.apartment_id], booking, days)
         for block in data.blocks:
             if block.apartment_id in rows:
                 self._paint_block(rows[block.apartment_id], block, days)
+
+    @staticmethod
+    def _calendar_row_color(color: QColor) -> QColor:
+        opacity = 0.2
+        return QColor(
+            round(255 + (color.red() - 255) * opacity),
+            round(255 + (color.green() - 255) * opacity),
+            round(255 + (color.blue() - 255) * opacity),
+        )
 
     def _paint_booking(self, row: int, booking: Booking, days: int) -> None:
         start = max(booking.arrival_date, self._calendar_start)
@@ -350,7 +369,12 @@ class OccupancyPage(QWidget):
 
     def _open_calendar_item(self, item: QTableWidgetItem) -> None:
         item_data = item.data(Qt.ItemDataRole.UserRole)
-        if not item_data or item_data[0] != "booking":
+        if not item_data:
+            return
+        if item_data[0] == "empty":
+            self._create_booking_from_calendar(item_data[1], item_data[2])
+            return
+        if item_data[0] != "booking":
             return
         booking = self.booking_service.get_booking(item_data[1])
         if booking is None:
@@ -369,6 +393,32 @@ class OccupancyPage(QWidget):
         elif result == BookingDialog.DialogCode.Accepted:
             try:
                 self.booking_service.update_booking(booking.id, dialog.booking_data())
+                self._refresh_calendar()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _create_booking_from_calendar(self, apartment_id: int, arrival_date: date) -> None:
+        apartments = self.apartment_service.list_apartments()
+        customers = self.customer_service.list_customers()
+        if not apartments or not customers:
+            QMessageBox.information(
+                self,
+                "Stammdaten fehlen",
+                "Bitte zuerst mindestens eine aktive Unterkunft und einen aktiven Kunden anlegen.",
+            )
+            return
+        dialog = BookingDialog(
+            self.session_factory,
+            apartments,
+            customers,
+            parent=self,
+            initial_apartment_id=apartment_id,
+            initial_arrival_date=arrival_date,
+            initial_departure_date=arrival_date + timedelta(days=1),
+        )
+        if dialog.exec() == BookingDialog.DialogCode.Accepted:
+            try:
+                self.booking_service.create_booking(dialog.booking_data())
                 self._refresh_calendar()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
