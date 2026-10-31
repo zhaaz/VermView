@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import sys
 
-from PySide6.QtCore import QLockFile
+from PySide6.QtCore import QLocale, QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from vermview.database import create_database_engine, make_session_factory, run_migrations
@@ -14,6 +14,7 @@ from vermview.ui.styles import APP_STYLESHEET
 
 
 def main() -> int:
+    QLocale.setDefault(QLocale(QLocale.Language.German, QLocale.Country.Germany))
     application = QApplication(sys.argv)
     application.setApplicationName("VermView")
     application.setOrganizationName("VermView")
@@ -58,4 +59,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

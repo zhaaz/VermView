@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Apartment, Booking, Customer
-from vermview.services.booking_service import BookingData
+from vermview.services.booking_service import BookingData, BookingService
 from vermview.services.customer_service import CustomerService
 from vermview.ui.customer_dialog import CustomerDialog
 from vermview.ui.date_input import DateInput
@@ -33,6 +33,7 @@ STATUS_OPTIONS = (
     ("Reservierung", "reserved"),
     ("Buchung", "booked"),
 )
+DELETED_RESULT = 2
 
 
 class BookingDialog(QDialog):
@@ -45,6 +46,7 @@ class BookingDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self.booking_service = BookingService(session_factory)
         self.customer_service = CustomerService(session_factory)
         self.customers = customers
         self.booking = booking
@@ -129,6 +131,11 @@ class BookingDialog(QDialog):
         )
         buttons.button(QDialogButtonBox.StandardButton.Save).setText("Speichern")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        if self.booking is not None:
+            self.delete_button = buttons.addButton(
+                "Vorgang löschen", QDialogButtonBox.ButtonRole.DestructiveRole
+            )
+            self.delete_button.clicked.connect(self._delete_booking)
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
         self.customer.currentIndexChanged.connect(self._update_customer_details)
@@ -235,6 +242,27 @@ class BookingDialog(QDialog):
                 self._update_customer_details()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _delete_booking(self) -> None:
+        if self.booking is None:
+            return
+        if (
+            QMessageBox.warning(
+                self,
+                "Vorgang endgültig löschen",
+                f"Der Vorgang {self.booking.booking_number} wird dauerhaft gelöscht. "
+                "Die Vorgangsnummer wird nicht erneut vergeben. Wirklich fortfahren?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            self.booking_service.delete_booking(self.booking.id)
+            self.done(DELETED_RESULT)
+        except Exception as error:
+            QMessageBox.critical(self, "Löschen fehlgeschlagen", str(error))
 
     def _validation_error(self, message: str, field: QWidget) -> None:
         QMessageBox.warning(self, "Eingabe prüfen", message)

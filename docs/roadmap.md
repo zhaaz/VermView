@@ -36,9 +36,11 @@
 - [x] Verfügbarkeitsprüfung in eigenem Arbeitsfenster
 - [x] erste Tagesraster-Belegungsansicht als Startseite
 - [x] Vorgang per Doppelklick im Kalender öffnen
+- [x] Vorgang direkt im Bearbeitungsdialog sicher löschen
 - [x] vollständige Kundendaten im Vorgang anzeigen und direkt bearbeiten
 - [x] kompakter Vorgangsdialog für Laptop-Bildschirme
 - [x] Datumsfelder direkt als TT.MM.JJJJ beschreibbar
+- [x] deutsche Beschriftungen, Datumsformate und Kalenderüberschriften
 - [x] Kalender und Vorgangsliste beim Seitenwechsel synchronisieren
 - [ ] Historie im Vorgangsdialog
 - [x] einfache Verfügbarkeitsprüfung

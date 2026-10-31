@@ -29,7 +29,7 @@ from vermview.services.occupancy_service import OccupancyService
 from vermview.services.property_apartment_service import ApartmentService
 from vermview.ui.availability_dialog import AvailabilityDialog
 from vermview.ui.block_dialog import REASON_OPTIONS, BlockDialog
-from vermview.ui.booking_dialog import BookingDialog
+from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
 
 REASON_LABELS = dict((value, label) for label, value in REASON_OPTIONS)
 STATUS_LABELS = {
@@ -39,6 +39,7 @@ STATUS_LABELS = {
     "completed": "Abgeschlossen",
     "cancelled": "Storniert",
 }
+GERMAN_WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
 class OccupancyPage(QWidget):
@@ -203,7 +204,8 @@ class OccupancyPage(QWidget):
         self.calendar.setHorizontalHeaderLabels(
             ["Unterkunft"]
             + [
-                (self._calendar_start + timedelta(days=offset)).strftime("%a\n%d.%m.")
+                f"{GERMAN_WEEKDAYS[(self._calendar_start + timedelta(days=offset)).weekday()]}\n"
+                f"{(self._calendar_start + timedelta(days=offset)):%d.%m.}"
                 for offset in range(days)
             ]
         )
@@ -284,7 +286,10 @@ class OccupancyPage(QWidget):
         if all(entry.id != booking.customer.id for entry in customers):
             customers.append(booking.customer)
         dialog = BookingDialog(self.session_factory, apartments, customers, booking, self)
-        if dialog.exec() == BookingDialog.DialogCode.Accepted:
+        result = dialog.exec()
+        if result == DELETED_RESULT:
+            self._refresh_calendar()
+        elif result == BookingDialog.DialogCode.Accepted:
             try:
                 self.booking_service.update_booking(booking.id, dialog.booking_data())
                 self._refresh_calendar()

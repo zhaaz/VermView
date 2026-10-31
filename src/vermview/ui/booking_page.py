@@ -22,7 +22,7 @@ from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import BookingService
 from vermview.services.customer_service import CustomerService
 from vermview.services.property_apartment_service import ApartmentService
-from vermview.ui.booking_dialog import BookingDialog
+from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
 
 STATUS_LABELS = {
     "offer": "Angebot",
@@ -201,7 +201,10 @@ class BookingPage(QWidget):
         self._include_current(apartments, booking.apartment)
         self._include_current(customers, booking.customer)
         dialog = BookingDialog(self.session_factory, apartments, customers, booking, self)
-        if dialog.exec() == BookingDialog.DialogCode.Accepted:
+        result = dialog.exec()
+        if result == DELETED_RESULT:
+            self.refresh()
+        elif result == BookingDialog.DialogCode.Accepted:
             try:
                 self.service.update_booking(booking_id, dialog.booking_data())
                 self.refresh()
