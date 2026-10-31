@@ -49,7 +49,8 @@ class AvailabilityDialog(QDialog):
         layout.addWidget(QLabel("Verfügbarkeit prüfen", objectName="DialogTitle"))
         layout.addWidget(
             QLabel(
-                "Zeitraum und Gästezahl eingeben, Unterkunft auswählen und direkt reservieren.",
+                "Zeitraum und Gästezahl eingeben, Unterkunft auswählen und anschließend "
+                "vorhandenen oder neuen Kunden erfassen.",
                 objectName="MutedText",
             )
         )
@@ -93,7 +94,7 @@ class AvailabilityDialog(QDialog):
 
         actions = QHBoxLayout()
         self.result_label = QLabel("Noch keine Prüfung durchgeführt.", objectName="MutedText")
-        self.reserve_button = QPushButton("Reservierung starten")
+        self.reserve_button = QPushButton("Auswählen & Kundendaten eingeben")
         self.reserve_button.setProperty("primary", True)
         self.reserve_button.setEnabled(False)
         self.close_button = QPushButton("Schließen")

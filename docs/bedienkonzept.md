@@ -56,7 +56,7 @@ Unterkunfts-, Eigentümer-, Kunden- und Vorgangsdialoge folgen demselben Muster:
 
 ## Verfügbarkeitsprüfung
 
-Die Verfügbarkeitsprüfung öffnet ein eigenes Fenster, damit der Kalender den verfügbaren Platz vollständig nutzen kann. Nach Eingabe von Anreise, Abreise und Gästezahl werden passende freie Unterkünfte angezeigt und können direkt reserviert werden.
+Die Verfügbarkeitsprüfung öffnet ein eigenes Fenster, damit der Kalender den verfügbaren Platz vollständig nutzen kann. Nach Eingabe von Anreise, Abreise und Gästezahl werden passende freie Unterkünfte angezeigt und können direkt reserviert werden. Im anschließenden Schritt wird ein vorhandener Kunde gewählt oder ein neuer Kunde unmittelbar erfasst und automatisch in die Reservierung übernommen.
 
 Die Prüfung unterscheidet fachlich:
 

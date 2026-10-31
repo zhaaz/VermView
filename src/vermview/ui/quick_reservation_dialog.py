@@ -57,12 +57,20 @@ class QuickReservationDialog(QDialog):
                 f"{self.guest_count} Gäste"
             )
         )
+        layout.addWidget(
+            QLabel(
+                "Der Anrufer ist noch nicht erfasst? Lege ihn hier direkt an; "
+                "er wird automatisch für diese Reservierung ausgewählt.",
+                objectName="MutedText",
+            )
+        )
 
         form = QFormLayout()
         customer_row = QHBoxLayout()
         self.customer = QComboBox()
         self.customer.setMinimumWidth(300)
-        self.new_customer = QPushButton("+ Neuer Kunde")
+        self.new_customer = QPushButton("+ Neuen Kunden direkt anlegen")
+        self.new_customer.setProperty("primary", True)
         customer_row.addWidget(self.customer, 1)
         customer_row.addWidget(self.new_customer)
         self.total_gross = QDoubleSpinBox()
@@ -78,7 +86,9 @@ class QuickReservationDialog(QDialog):
             "Weitere Angaben können später am Vorgang ergänzt werden.",
             objectName="MutedText",
         )
+        self.customer_status = QLabel(objectName="MutedText")
         layout.addWidget(hint)
+        layout.addWidget(self.customer_status)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
@@ -102,6 +112,9 @@ class QuickReservationDialog(QDialog):
             try:
                 customer = self.customer_service.create_customer(dialog.customer_data())
                 self._load_customers(customer.id)
+                self.customer_status.setText(
+                    f"{customer.customer_number} – {customer.display_name} wurde übernommen."
+                )
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
 

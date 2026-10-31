@@ -32,6 +32,7 @@
 - [x] maximale Gästezahl je Apartment
 - [x] schnelle Verfügbarkeitsprüfung nach Zeitraum und Gästezahl
 - [x] Reservierung direkt aus der Verfügbarkeitsprüfung starten
+- [x] neuen Kunden direkt im Reservierungsablauf anlegen und übernehmen
 - [x] Verfügbarkeitsprüfung in eigenem Arbeitsfenster
 - [x] erste Tagesraster-Belegungsansicht als Startseite
 - [x] Vorgang per Doppelklick im Kalender öffnen
