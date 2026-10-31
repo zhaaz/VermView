@@ -2,10 +2,18 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from vermview.database import create_database_engine, make_session_factory, run_migrations
+from vermview.models import Apartment, Customer
+from vermview.services.booking_service import BookingData, BookingService
+from vermview.services.business_profile_service import (
+    BusinessProfileData,
+    BusinessProfileService,
+)
 from vermview.services.customer_service import CustomerData, CustomerService
 from vermview.services.owner_service import OwnerData, OwnerService
 from vermview.services.property_apartment_service import (
@@ -22,9 +30,11 @@ class DemoDataSummary:
     properties: int
     apartments: int
     customers: int
+    bookings: int = 0
+    business_profile: bool = False
 
 
-def create_demo_data(data_dir: Path) -> DemoDataSummary:
+def create_demo_data(data_dir: Path, *, comprehensive: bool = False) -> DemoDataSummary:
     root = data_dir.expanduser().resolve()
     database_path = root / "data" / "vermview.db"
     if database_path.exists():
@@ -40,6 +50,8 @@ def create_demo_data(data_dir: Path) -> DemoDataSummary:
     property_service = PropertyService(session_factory)
     apartment_service = ApartmentService(session_factory)
     customer_service = CustomerService(session_factory)
+    booking_service = BookingService(session_factory)
+    business_profile_service = BusinessProfileService(session_factory)
 
     private_owner = owner_service.create_owner(
         OwnerData(
@@ -109,7 +121,7 @@ def create_demo_data(data_dir: Path) -> DemoDataSummary:
         )
     )
 
-    apartments = (
+    apartment_data = [
         ApartmentData(
             code="Z-01",
             name="Studio Markt",
@@ -158,11 +170,32 @@ def create_demo_data(data_dir: Path) -> DemoDataSummary:
             equipment="Küchenzeile, Terrasse, WLAN",
             notes=None,
         ),
-    )
-    for apartment in apartments:
-        apartment_service.create_apartment(apartment)
+    ]
+    if comprehensive:
+        colors = ("#2563EB", "#059669", "#EA580C", "#7C3AED", "#DB2777", "#0891B2")
+        for prefix, property_item in (("Z", central_property), ("P", park_property)):
+            for number in range(3, 11):
+                apartment_data.append(
+                    ApartmentData(
+                        code=f"{prefix}-{number:02d}",
+                        name=(
+                            f"City Apartment {number}"
+                            if prefix == "Z"
+                            else f"Park Apartment {number}"
+                        ),
+                        owner_id=(private_owner.id if number % 2 else company_owner.id),
+                        property_id=property_item.id,
+                        color=colors[(number - 3) % len(colors)],
+                        description="Künstliche Testunterkunft für den Programmtest",
+                        size_sqm=float(25 + number * 3),
+                        max_guests=2 + (number % 4),
+                        equipment="Küche, WLAN, Arbeitsplatz, Handtücher",
+                        notes="Nur für Tests – keine echte Unterkunft",
+                    )
+                )
+    apartments = [apartment_service.create_apartment(apartment) for apartment in apartment_data]
 
-    customers = (
+    customer_data = [
         CustomerData(
             customer_type="private",
             company_name=None,
@@ -214,16 +247,165 @@ def create_demo_data(data_dir: Path) -> DemoDataSummary:
             country="Deutschland",
             notes="Künstliches Testunternehmen",
         ),
-    )
-    for customer in customers:
-        customer_service.create_customer(customer)
+    ]
+    if comprehensive:
+        customer_data.extend(
+            (
+                CustomerData(
+                    customer_type="private",
+                    company_name=None,
+                    first_name="Leonie",
+                    last_name="Wagner",
+                    contact_person=None,
+                    email="leonie.wagner@example.test",
+                    phone="0711 5550401",
+                    mobile="0173 5550401",
+                    street="Königstraße",
+                    house_number="21",
+                    address_extra=None,
+                    postal_code="70173",
+                    city="Stuttgart",
+                    country="Deutschland",
+                    notes="Künstliche Testkundin",
+                ),
+                CustomerData(
+                    customer_type="company",
+                    company_name="Testwerk Projektservice GmbH",
+                    first_name=None,
+                    last_name=None,
+                    contact_person="Paul Neumann",
+                    email="buchung@testwerk.example.test",
+                    phone="0211 5550402",
+                    mobile=None,
+                    street="Medienhafen",
+                    house_number="9",
+                    address_extra="Gebäude C",
+                    postal_code="40221",
+                    city="Düsseldorf",
+                    country="Deutschland",
+                    notes="Künstliches Testunternehmen",
+                ),
+            )
+        )
+    customers = [customer_service.create_customer(customer) for customer in customer_data]
+
+    booking_count = 0
+    if comprehensive:
+        business_profile_service.save_profile(
+            BusinessProfileData(
+                company_name="VermView Testvermietung GmbH",
+                first_name=None,
+                last_name=None,
+                contact_person="Tina Test",
+                street="Beispielstraße",
+                house_number="100",
+                address_extra="Haus A",
+                postal_code="10115",
+                city="Berlin",
+                country="Deutschland",
+                email="kontakt@vermview-test.example.test",
+                phone="030 5550999",
+                website="https://vermview-test.example.test",
+                tax_number="12/345/67890",
+                vat_id="DE123456789",
+                bank_name="Testbank Berlin",
+                iban="DE02120300000000202051",
+                bic="BYLADEM1001",
+                invoice_footer="Testdaten – dieses Dokument ist nicht zur Abrechnung bestimmt.",
+            )
+        )
+        booking_count = _create_comprehensive_bookings(
+            booking_service=booking_service,
+            apartments=apartments,
+            customers=customers,
+        )
 
     return DemoDataSummary(
         owners=2,
         properties=2,
         apartments=len(apartments),
         customers=len(customers),
+        bookings=booking_count,
+        business_profile=comprehensive,
     )
+
+
+def _create_comprehensive_bookings(
+    *,
+    booking_service: BookingService,
+    apartments: list[Apartment],
+    customers: list[Customer],
+) -> int:
+    today = date.today()
+    scenarios = (
+        (5, 4, "reserved", 4, Decimal("420.00"), 2),
+        (18, 5, "booked", 7, Decimal("840.00"), 2),
+        (35, 6, "offer", 3, Decimal("285.00"), 1),
+        (60, 7, "reserved", 10, Decimal("1190.00"), 2),
+        (95, 8, "booked", 5, Decimal("625.00"), 2),
+        (150, 9, "offer", 14, Decimal("1540.00"), 2),
+        (240, 10, "reserved", 6, Decimal("690.00"), 2),
+        (330, 11, "booked", 8, Decimal("960.00"), 3),
+        (430, 12, "reserved", 12, Decimal("1380.00"), 2),
+        (560, 13, "booked", 9, Decimal("1080.00"), 2),
+        (730, 14, "offer", 5, Decimal("575.00"), 2),
+        (900, 15, "reserved", 11, Decimal("1320.00"), 4),
+    )
+    count = 0
+    for index, (offset, apartment_index, status, nights, price, guests) in enumerate(scenarios):
+        arrival = today + timedelta(days=offset)
+        booking_service.create_booking(
+            BookingData(
+                apartment_id=apartments[apartment_index].id,
+                customer_id=customers[index % len(customers)].id,
+                status=status,
+                arrival_date=arrival,
+                departure_date=arrival + timedelta(days=nights),
+                total_gross=price,
+                guest_name=None,
+                guest_count=guests,
+                notes="Künstlicher Testvorgang",
+            )
+        )
+        count += 1
+
+    past_arrival = today - timedelta(days=45)
+    completed_data = BookingData(
+        apartment_id=apartments[16].id,
+        customer_id=customers[2].id,
+        status="booked",
+        arrival_date=past_arrival,
+        departure_date=past_arrival + timedelta(days=6),
+        total_gross=Decimal("720.00"),
+        guest_name=None,
+        guest_count=2,
+        notes="Abgeschlossener künstlicher Testvorgang",
+    )
+    completed = booking_service.create_booking(completed_data)
+    booking_service.update_booking(
+        completed.id,
+        replace(completed_data, status="completed"),
+    )
+    count += 1
+
+    cancelled_arrival = today + timedelta(days=28)
+    cancelled_data = BookingData(
+        apartment_id=apartments[17].id,
+        customer_id=customers[3].id,
+        status="booked",
+        arrival_date=cancelled_arrival,
+        departure_date=cancelled_arrival + timedelta(days=4),
+        total_gross=Decimal("460.00"),
+        guest_name=None,
+        guest_count=2,
+        notes="Stornierter künstlicher Testvorgang",
+    )
+    cancelled = booking_service.create_booking(cancelled_data)
+    booking_service.update_booking(
+        cancelled.id,
+        replace(cancelled_data, status="cancelled"),
+    )
+    return count + 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -238,7 +420,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        summary = create_demo_data(args.data_dir)
+        summary = create_demo_data(args.data_dir, comprehensive=True)
     except ValueError as error:
         parser.error(str(error))
 
@@ -246,8 +428,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         "Demo-Daten erstellt: "
         f"{summary.owners} Eigentümer, {summary.properties} Objekte, "
-        f"{summary.apartments} Apartments und {summary.customers} Kunden."
+        f"{summary.apartments} Unterkünfte, {summary.customers} Kunden und "
+        f"{summary.bookings} Vorgänge."
     )
+    print("Eigene Stammdaten wurden ebenfalls mit künstlichen Angaben vorbelegt.")
     print(f"VermView-Datenverzeichnis: {root}")
     return 0
 

@@ -59,7 +59,7 @@ python -m vermview
 ## Künstliche Demo-Daten
 
 Für eine gefahrlose Erprobung kann eine separate Datenbank mit künstlichen Eigentümern,
-Objekten, Unterkünften und Kunden erzeugt werden:
+Objekten, Unterkünften, Kunden, Stammdaten und Vorgängen erzeugt werden:
 
 ```powershell
 python -m vermview.demo_data --data-dir "$PWD\.local-data\demo"
@@ -70,6 +70,12 @@ python -m vermview
 Das Zielverzeichnis muss ausdrücklich angegeben werden. Der Befehl verändert keine vorhandene
 Datenbank. Für einen neuen Demo-Stand wird daher ein neues leeres Testverzeichnis verwendet.
 Alle enthaltenen Namen, Anschriften und Kontaktdaten sind erfunden.
+
+Der Testbestand enthält 20 Unterkünfte, 5 Kunden, eigene Vermieter-Stammdaten und 14
+Vorgänge in unterschiedlichen Status. Die Vorgänge liegen vorwiegend in den kommenden drei
+Jahren, damit die langen Kalenderansichten geprüft werden können. Im Kalender lässt sich die
+Ansicht auf 2, 4 oder 6 Wochen sowie auf 1, 2 oder 3 Jahre einstellen.
+Ein konkreter Ablauf steht im [manuellen Testplan](docs/manueller-testplan.md).
 
 ## Tests
 

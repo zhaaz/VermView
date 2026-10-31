@@ -40,6 +40,14 @@ STATUS_LABELS = {
     "cancelled": "Storniert",
 }
 GERMAN_WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+CALENDAR_PERIODS = (
+    ("2 Wochen", 14),
+    ("4 Wochen", 28),
+    ("6 Wochen", 42),
+    ("1 Jahr", 365),
+    ("2 Jahre", 730),
+    ("3 Jahre", 1095),
+)
 
 
 class OccupancyPage(QWidget):
@@ -85,14 +93,16 @@ class OccupancyPage(QWidget):
         self.today_button = QPushButton("Heute")
         self.next_button = QPushButton("Weiter ›")
         self.period = QComboBox()
-        for label, days in (("2 Wochen", 14), ("4 Wochen", 28), ("6 Wochen", 42)):
+        for label, days in CALENDAR_PERIODS:
             self.period.addItem(label, days)
         self.period.setCurrentIndex(1)
         self.period_label = QLabel()
         calendar_actions.addWidget(self.availability_button)
         calendar_actions.addSpacing(12)
-        for widget in (self.previous_button, self.today_button, self.next_button, self.period):
+        for widget in (self.previous_button, self.today_button, self.next_button):
             calendar_actions.addWidget(widget)
+        calendar_actions.addWidget(QLabel("Ansicht:"))
+        calendar_actions.addWidget(self.period)
         calendar_actions.addStretch(1)
         calendar_actions.addWidget(self.period_label)
         layout.addLayout(calendar_actions)

@@ -19,6 +19,7 @@
 - [x] technisches Logging
 - [x] fachliche Audit-Log-Datenstruktur
 - [x] künstliche Demo-Daten
+- [x] umfangreiche Testdatenbank mit Stammdaten, Unterkünften, Kunden und Vorgängen
 
 **Abnahme:** Anwendung startet in PyCharm, Daten bleiben nach Neustart erhalten, Stammdaten lassen sich sicher bearbeiten und archivieren.
 
@@ -42,6 +43,7 @@
 - [x] Datumsfelder direkt als TT.MM.JJJJ beschreibbar
 - [x] deutsche Beschriftungen, Datumsformate und Kalenderüberschriften
 - [x] Kalender und Vorgangsliste beim Seitenwechsel synchronisieren
+- [x] Kalenderansicht für 1, 2 oder 3 Jahre
 - [x] Historie im Vorgangsdialog
 - [x] einfache Verfügbarkeitsprüfung
 
