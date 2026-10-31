@@ -118,6 +118,18 @@ Vorgangsnummern werden transaktional über `number_sequences` im Format `V-0001`
 Statuswerte, Beträge, Gästezahl und Datumsreihenfolge werden zusätzlich durch
 Datenbank-Constraints abgesichert.
 
+Der Status folgt dem Ablauf Angebot → Reservierung → Buchung → Abgeschlossen. Angebot,
+Reservierung und Buchung können außerdem storniert werden. Abgeschlossene und stornierte
+Vorgänge sind Endzustände. Jede Änderung wird im Audit-Protokoll festgehalten und im
+Vorgangsdialog als Historie angezeigt.
+
+### business_profiles
+
+Diese einzelne Zeile enthält die eigenen Absenderdaten für spätere Angebote und Rechnungen:
+Firma oder Name, Anschrift, Kontakt, Steuerangaben, Bankverbindung und einen optionalen
+Dokumenthinweis. Änderungen werden protokolliert. Bei der späteren Dokumenterstellung werden
+diese Angaben als unveränderlicher Snapshot in das jeweilige Dokument übernommen.
+
 ### apartment_blocks
 
 | Feld | Zweck |
@@ -165,7 +177,6 @@ Audit-Einträge werden über die normale Oberfläche nicht geändert oder gelös
 
 ### app_settings und number_sequences
 
-- Daten des Rechnungsausstellers: Firma, Anschrift, Kontakt, USt-ID, Steuernummer, Register, Geschäftsführung und Bankverbindung
 - Standardsteuersätze, optionale Beherbergungsteuer und lokale Einstellungen
 - sichere Zähler für Vorgangs-, Kunden- und Rechnungsnummern
 - keine Passwörter oder Geheimnisse im Klartext

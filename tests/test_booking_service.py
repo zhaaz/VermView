@@ -171,3 +171,59 @@ def test_booking_service_validates_inputs_and_allows_existing_archived_assignmen
                 guest_count=3,
             )
         )
+
+
+def test_booking_status_flow_is_controlled_and_recorded(tmp_path) -> None:
+    data_dir = tmp_path / "booking-status-flow"
+    create_demo_data(data_dir)
+    session_factory = make_session_factory(
+        create_database_engine(data_dir / "data" / "vermview.db")
+    )
+    service = BookingService(session_factory)
+    with session_factory() as session:
+        apartment_id = session.scalar(select(Apartment.id).order_by(Apartment.id))
+        customer_id = session.scalar(select(Customer.id).order_by(Customer.id))
+
+    original = booking_data(apartment_id=apartment_id, customer_id=customer_id)
+    booking = service.create_booking(original)
+    for status in ("reserved", "booked", "completed"):
+        service.update_booking(booking.id, replace(original, status=status))
+        original = replace(original, status=status)
+
+    assert service.get_booking(booking.id).status == "completed"
+    with pytest.raises(ValueError, match="Statuswechsel"):
+        service.update_booking(booking.id, replace(original, status="reserved"))
+
+    history = service.list_history(booking.id)
+    assert [event.action for event in history] == [
+        "updated",
+        "updated",
+        "updated",
+        "created",
+    ]
+    assert '"new": "completed"' in history[0].changes_json
+
+
+def test_cancelling_a_booking_releases_its_period(tmp_path) -> None:
+    data_dir = tmp_path / "booking-cancellation"
+    create_demo_data(data_dir)
+    session_factory = make_session_factory(
+        create_database_engine(data_dir / "data" / "vermview.db")
+    )
+    service = BookingService(session_factory)
+    with session_factory() as session:
+        apartment_id = session.scalar(select(Apartment.id).order_by(Apartment.id))
+        customer_ids = list(session.scalars(select(Customer.id).order_by(Customer.id)))
+
+    first_data = booking_data(
+        apartment_id=apartment_id,
+        customer_id=customer_ids[0],
+        status="booked",
+    )
+    first = service.create_booking(first_data)
+    service.update_booking(first.id, replace(first_data, status="cancelled"))
+    replacement = service.create_booking(
+        replace(first_data, customer_id=customer_ids[1], status="reserved")
+    )
+
+    assert replacement.id != first.id

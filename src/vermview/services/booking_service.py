@@ -13,7 +13,14 @@ from vermview.models import Apartment, AuditEvent, Booking, Customer
 from vermview.services.availability_service import ensure_booking_available
 from vermview.services.number_sequence_service import next_number
 
-EDITABLE_STATUSES = ("offer", "reserved", "booked")
+CREATABLE_STATUSES = ("offer", "reserved", "booked")
+STATUS_TRANSITIONS = {
+    "offer": ("offer", "reserved", "cancelled"),
+    "reserved": ("reserved", "booked", "cancelled"),
+    "booked": ("booked", "completed", "cancelled"),
+    "completed": ("completed",),
+    "cancelled": ("cancelled",),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +55,19 @@ class BookingService:
                 select(Booking)
                 .options(selectinload(Booking.apartment), selectinload(Booking.customer))
                 .where(Booking.id == booking_id)
+            )
+
+    def list_history(self, booking_id: int) -> list[AuditEvent]:
+        with self._session_factory() as session:
+            return list(
+                session.scalars(
+                    select(AuditEvent)
+                    .where(
+                        AuditEvent.category == "booking",
+                        AuditEvent.entity_id == booking_id,
+                    )
+                    .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+                )
             )
 
     def create_booking(self, data: BookingData) -> Booking:
@@ -153,8 +173,14 @@ class BookingService:
 
     @staticmethod
     def _validate(session: Session, data: BookingData, *, current: Booking | None = None) -> None:
-        if data.status not in EDITABLE_STATUSES:
-            raise ValueError("Bitte einen gültigen Vorgangsstatus auswählen.")
+        if current is None:
+            if data.status not in CREATABLE_STATUSES:
+                raise ValueError("Bitte einen gültigen Vorgangsstatus auswählen.")
+        elif data.status not in STATUS_TRANSITIONS.get(current.status, (current.status,)):
+            raise ValueError(
+                "Dieser Statuswechsel ist nicht zulässig. Bitte den vorgesehenen "
+                "Vorgangsablauf verwenden."
+            )
         if data.arrival_date > data.departure_date:
             raise ValueError("Die Abreise darf nicht vor der Anreise liegen.")
         if not data.total_gross.is_finite() or data.total_gross < 0:

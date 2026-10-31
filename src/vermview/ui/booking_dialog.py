@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 from PySide6.QtCore import QDate, Qt
@@ -17,13 +18,21 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Apartment, Booking, Customer
-from vermview.services.booking_service import BookingData, BookingService
+from vermview.services.booking_service import (
+    CREATABLE_STATUSES,
+    STATUS_TRANSITIONS,
+    BookingData,
+    BookingService,
+)
 from vermview.services.customer_service import CustomerService
 from vermview.ui.customer_dialog import CustomerDialog
 from vermview.ui.date_input import DateInput
@@ -32,7 +41,10 @@ STATUS_OPTIONS = (
     ("Angebot", "offer"),
     ("Reservierung", "reserved"),
     ("Buchung", "booked"),
+    ("Abgeschlossen", "completed"),
+    ("Storniert", "cancelled"),
 )
+STATUS_LABELS = dict((value, label) for label, value in STATUS_OPTIONS)
 DELETED_RESULT = 2
 
 
@@ -65,21 +77,33 @@ class BookingDialog(QDialog):
         title = QLabel(self.windowTitle(), objectName="DialogTitle")
         layout.addWidget(title)
 
+        self.tabs = QTabWidget()
+        details_tab = QWidget()
+        details_layout = QVBoxLayout(details_tab)
+        details_layout.setContentsMargins(4, 10, 4, 4)
+        details_layout.setSpacing(12)
+        self.tabs.addTab(details_tab, "Vorgang")
+
         assignment = QGroupBox("Vorgang und Zuordnung")
         assignment_form = QFormLayout(assignment)
         self.status = QComboBox()
-        for label, value in STATUS_OPTIONS:
-            self.status.addItem(label, value)
+        allowed_statuses = (
+            STATUS_TRANSITIONS.get(self.booking.status, (self.booking.status,))
+            if self.booking is not None
+            else CREATABLE_STATUSES
+        )
+        for value in allowed_statuses:
+            self.status.addItem(STATUS_LABELS[value], value)
         self.apartment = QComboBox()
         for item in apartments:
             self.apartment.addItem(f"{item.code} – {item.name}", item.id)
         self.customer = QComboBox()
         for item in customers:
             self.customer.addItem(f"{item.customer_number} – {item.display_name}", item.id)
-        assignment_form.addRow("Art*", self.status)
+        assignment_form.addRow("Status*", self.status)
         assignment_form.addRow("Unterkunft*", self.apartment)
         assignment_form.addRow("Kunde*", self.customer)
-        layout.addWidget(assignment)
+        details_layout.addWidget(assignment)
 
         customer_group = QGroupBox("Kundendaten")
         customer_layout = QHBoxLayout(customer_group)
@@ -89,7 +113,7 @@ class BookingDialog(QDialog):
         self.customer_details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         customer_layout.addWidget(self.customer_details, 1)
         customer_layout.addWidget(self.open_customer_button, 0)
-        layout.addWidget(customer_group)
+        details_layout.addWidget(customer_group)
 
         detail_columns = QHBoxLayout()
         stay = QGroupBox("Aufenthalt")
@@ -124,7 +148,12 @@ class BookingDialog(QDialog):
         commercial_form.addRow("Gesamtpreis brutto*", self.total_gross)
         commercial_form.addRow("Notizen", self.notes)
         detail_columns.addWidget(commercial, 1)
-        layout.addLayout(detail_columns)
+        details_layout.addLayout(detail_columns)
+        details_layout.addStretch(1)
+
+        if self.booking is not None:
+            self._add_history_tab()
+        layout.addWidget(self.tabs, 1)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
@@ -142,6 +171,55 @@ class BookingDialog(QDialog):
         self.open_customer_button.clicked.connect(self._open_customer)
         layout.addWidget(buttons)
         self._update_customer_details()
+
+    def _add_history_tab(self) -> None:
+        history_tab = QWidget()
+        history_layout = QVBoxLayout(history_tab)
+        history_layout.setContentsMargins(4, 10, 4, 4)
+        history_layout.addWidget(QLabel("Änderungen an diesem Vorgang in zeitlicher Reihenfolge."))
+        self.history_table = QTableWidget(0, 3)
+        self.history_table.setHorizontalHeaderLabels(("Zeitpunkt", "Aktion", "Details"))
+        self.history_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.history_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.history_table.verticalHeader().setVisible(False)
+        header = self.history_table.horizontalHeader()
+        header.setStretchLastSection(True)
+        header.resizeSection(0, 145)
+        header.resizeSection(1, 100)
+        history_layout.addWidget(self.history_table)
+        self.tabs.addTab(history_tab, "Historie")
+        self._load_history()
+
+    def _load_history(self) -> None:
+        if self.booking is None:
+            return
+        action_labels = {
+            "created": "Angelegt",
+            "updated": "Geändert",
+            "deleted": "Gelöscht",
+        }
+        events = self.booking_service.list_history(self.booking.id)
+        self.history_table.setRowCount(len(events))
+        for row, event in enumerate(events):
+            details = event.summary
+            try:
+                changes = json.loads(event.changes_json or "{}")
+                status_change = changes.get("status")
+                if isinstance(status_change, dict):
+                    old = STATUS_LABELS.get(status_change.get("old"), status_change.get("old"))
+                    new = STATUS_LABELS.get(status_change.get("new"), status_change.get("new"))
+                    details = f"Status: {old} → {new}"
+                elif isinstance(status_change, str):
+                    details = f"Status: {STATUS_LABELS.get(status_change, status_change)}"
+            except (TypeError, ValueError, json.JSONDecodeError):
+                pass
+            values = (
+                event.occurred_at.strftime("%d.%m.%Y %H:%M"),
+                action_labels.get(event.action, event.action),
+                details,
+            )
+            for column, value in enumerate(values):
+                self.history_table.setItem(row, column, QTableWidgetItem(value))
 
     def _load_booking(self, booking: Booking) -> None:
         self._select(self.status, booking.status)

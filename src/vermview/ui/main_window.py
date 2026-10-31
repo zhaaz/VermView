@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from vermview import __version__
 from vermview.ui.apartment_page import ApartmentPage
 from vermview.ui.booking_page import BookingPage
+from vermview.ui.business_profile_page import BusinessProfilePage
 from vermview.ui.customer_page import CustomerPage
 from vermview.ui.occupancy_page import OccupancyPage
 
@@ -29,6 +30,7 @@ PAGES: tuple[tuple[str, str], ...] = (
     ("Vorgänge", "Angebote, Reservierungen und Buchungen"),
     ("Kunden", "Kontakt- und Rechnungsdaten"),
     ("Unterkünfte", "Wohnungen, Apartments und vermietbare Einheiten"),
+    ("Stammdaten", "Eigene Angaben für Angebote und Rechnungen"),
     ("Rechnungen", "Rechnungsübersicht und PDF-Ausgabe"),
     ("Auswertungen", "Auslastung und Kennzahlen"),
     ("Verwaltung", "Datensicherung, Protokolle und Einstellungen"),
@@ -62,6 +64,8 @@ class MainWindow(QMainWindow):
                 page = CustomerPage(self.session_factory)
             elif title == "Unterkünfte":
                 page = ApartmentPage(self.session_factory)
+            elif title == "Stammdaten":
+                page = BusinessProfilePage(self.session_factory)
             else:
                 page = self._create_page(title, subtitle, is_overview=index == 0)
             self.pages.addWidget(page)

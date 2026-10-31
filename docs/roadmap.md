@@ -27,7 +27,7 @@
 - [x] Datenmodell für Angebote, Reservierungen und Buchungen
 - [x] Datenmodell für Sperrzeiten und transaktionale Vorgangsnummern
 - [x] Vorgangsverwaltung für Angebote, Reservierungen und Buchungen
-- [ ] kontrollierte Statuswechsel und Vorgangshistorie
+- [x] kontrollierte Statuswechsel und Vorgangshistorie
 - [x] Datums- und Konfliktprüfung
 - [x] maximale Gästezahl je Apartment
 - [x] schnelle Verfügbarkeitsprüfung nach Zeitraum und Gästezahl
@@ -42,14 +42,14 @@
 - [x] Datumsfelder direkt als TT.MM.JJJJ beschreibbar
 - [x] deutsche Beschriftungen, Datumsformate und Kalenderüberschriften
 - [x] Kalender und Vorgangsliste beim Seitenwechsel synchronisieren
-- [ ] Historie im Vorgangsdialog
+- [x] Historie im Vorgangsdialog
 - [x] einfache Verfügbarkeitsprüfung
 
 **Abnahme:** Doppelbelegungen werden verhindert, die Kalenderansicht stimmt mit den gespeicherten Daten überein und eine Anfrage lässt sich ohne Umweg als Reservierung anlegen.
 
 ## Phase 3 – Dokumente und Rechnungen
 
-- Vermieter-Stammdaten
+- [x] Vermieter-Stammdaten
 - Basis-Rechnungsvorlage
 - transaktionssichere Rechnungsnummern
 - PDF-Erzeugung und unveränderlicher Snapshot

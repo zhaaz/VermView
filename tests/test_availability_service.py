@@ -129,7 +129,7 @@ def test_inclusive_conflicts_and_nonblocking_offers(tmp_path) -> None:
             )
         )
 
-    booking_service.update_booking(first.id, replace(first_data, status="offer"))
+    booking_service.update_booking(first.id, replace(first_data, status="cancelled"))
     booking_service.create_booking(
         make_booking(
             apartment_id,
