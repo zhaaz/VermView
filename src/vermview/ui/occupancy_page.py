@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from PySide6.QtCore import QDate, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QDate, QModelIndex, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -26,10 +28,23 @@ from vermview.services.block_service import BlockService
 from vermview.services.booking_service import BookingService
 from vermview.services.customer_service import CustomerService
 from vermview.services.occupancy_service import OccupancyService
-from vermview.services.property_apartment_service import ApartmentService
+from vermview.services.owner_service import OwnerService
+from vermview.services.property_apartment_service import (
+    ApartmentService,
+    PropertyService,
+    is_unassigned_owner,
+    is_unassigned_property,
+)
+from vermview.ui.apartment_dialog import ApartmentDialog
 from vermview.ui.availability_dialog import AvailabilityDialog
 from vermview.ui.block_dialog import REASON_OPTIONS, BlockDialog
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
+from vermview.ui.calendar_settings import (
+    CalendarPreferences,
+    CalendarSettingsDialog,
+    load_calendar_preferences,
+    save_calendar_preferences,
+)
 from vermview.ui.date_input import DateInput
 
 REASON_LABELS = dict((value, label) for label, value in REASON_OPTIONS)
@@ -41,6 +56,20 @@ STATUS_LABELS = {
     "cancelled": "Storniert",
 }
 GERMAN_WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+GERMAN_MONTHS = (
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+)
 CALENDAR_PERIODS = (
     ("2 Wochen", 14),
     ("4 Wochen", 28),
@@ -49,6 +78,233 @@ CALENDAR_PERIODS = (
     ("2 Jahre", 730),
     ("3 Jahre", 1095),
 )
+CALENDAR_SEGMENT_ROLE = Qt.ItemDataRole.UserRole + 1
+CALENDAR_BASE_COLOR_ROLE = Qt.ItemDataRole.UserRole + 2
+CALENDAR_BAR_COLOR_ROLE = Qt.ItemDataRole.UserRole + 3
+CALENDAR_STATUS_ROLE = Qt.ItemDataRole.UserRole + 4
+CALENDAR_BACKGROUND_COLORS_ROLE = Qt.ItemDataRole.UserRole + 5
+CALENDAR_COLUMN_WIDTH = 54
+CALENDAR_HALF_DAY_WIDTH = CALENDAR_COLUMN_WIDTH // 2
+
+
+class CalendarHeader(QHeaderView):
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self._dates: list[date] = []
+        self._preferences = CalendarPreferences()
+
+    def set_preferences(self, preferences: CalendarPreferences) -> None:
+        self._preferences = preferences
+        group_rows = sum(
+            (
+                preferences.show_week_numbers,
+                preferences.show_months,
+                preferences.show_years,
+            )
+        )
+        self.setFixedHeight(48 + group_rows * 22)
+        self.viewport().update()
+
+    def set_dates(self, start: date, days: int) -> None:
+        self._dates = [start + timedelta(days=offset) for offset in range(days)]
+        self.viewport().update()
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001, N802
+        painter = QPainter(self.viewport())
+        painter.fillRect(self.viewport().rect(), QColor("#F7F9FC"))
+        group_rows: list[tuple[object, object]] = []
+        if self._preferences.show_years:
+            group_rows.append((lambda value: value.year, lambda value: str(value.year)))
+        if self._preferences.show_months:
+            group_rows.append(
+                (
+                    lambda value: (value.year, value.month),
+                    lambda value: GERMAN_MONTHS[value.month - 1],
+                )
+            )
+        if self._preferences.show_week_numbers:
+            group_rows.append(
+                (
+                    lambda value: value.isocalendar()[:2],
+                    lambda value: f"KW {value.isocalendar().week}",
+                )
+            )
+        for row, (key, label) in enumerate(group_rows):
+            self._draw_groups(painter, row * 22, key, label)
+
+        date_top = len(group_rows) * 22
+        for day, value in enumerate(self._dates):
+            first_section = day * 2
+            x = self.sectionViewportPosition(first_section)
+            width = self.sectionSize(first_section) + self.sectionSize(first_section + 1)
+            if x + width < 0 or x > self.viewport().width():
+                continue
+            day_rect = QRectF(x, date_top, width, 48)
+            background = QColor("#F7F9FC")
+            if self._preferences.highlight_weekends and value.weekday() >= 5:
+                background = QColor("#EEF2F7")
+            if self._preferences.highlight_today and value == date.today():
+                background = QColor("#DBEAFE")
+            painter.fillRect(day_rect, background)
+            painter.setPen(QPen(QColor("#D9E0EA"), 1))
+            painter.drawLine(day_rect.right(), day_rect.top(), day_rect.right(), day_rect.bottom())
+            painter.drawLine(
+                day_rect.left(), day_rect.bottom(), day_rect.right(), day_rect.bottom()
+            )
+            painter.setPen(QColor("#172033"))
+            painter.drawText(
+                day_rect.adjusted(2, 2, -2, -2),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{GERMAN_WEEKDAYS[value.weekday()]}\n{value:%d.%m.}",
+            )
+
+    def _draw_groups(self, painter: QPainter, y: int, key, label) -> None:  # noqa: ANN001
+        start = 0
+        while start < len(self._dates):
+            end = start
+            group_key = key(self._dates[start])
+            while end + 1 < len(self._dates) and key(self._dates[end + 1]) == group_key:
+                end += 1
+            first_section = start * 2
+            last_section = end * 2 + 1
+            x = self.sectionViewportPosition(first_section)
+            right = self.sectionViewportPosition(last_section) + self.sectionSize(last_section)
+            group_rect = QRectF(x, y, right - x, 22)
+            if group_rect.right() >= 0 and group_rect.left() <= self.viewport().width():
+                painter.fillRect(group_rect, QColor("#EEF2F7"))
+                painter.setPen(QPen(QColor("#CBD5E1"), 1))
+                painter.drawRect(group_rect)
+                painter.setPen(QColor("#334155"))
+                painter.drawText(
+                    group_rect.adjusted(3, 0, -3, 0),
+                    Qt.AlignmentFlag.AlignCenter,
+                    label(self._dates[start]),
+                )
+            start = end + 1
+
+
+class CalendarBarDelegate(QStyledItemDelegate):
+    """Draw bookings as continuous bars across the day columns."""
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex,
+    ) -> None:
+        segment = index.data(CALENDAR_SEGMENT_ROLE)
+        half_day_width = (
+            option.widget.columnWidth(index.column())
+            if isinstance(option.widget, QTableWidget)
+            else CALENDAR_HALF_DAY_WIDTH
+        )
+        if not segment:
+            super().paint(painter, option, index)
+            self._draw_grid(
+                painter,
+                option.rect,
+                start_column=index.column(),
+                half_day_width=half_day_width,
+            )
+            return
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        base = index.data(CALENDAR_BASE_COLOR_ROLE)
+        bar = index.data(CALENDAR_BAR_COLOR_ROLE)
+        status = index.data(CALENDAR_STATUS_ROLE)
+        background_colors = index.data(CALENDAR_BACKGROUND_COLORS_ROLE)
+        base_color = base if isinstance(base, QColor) else option.palette.base().color()
+        bar_color = bar if isinstance(bar, QColor) else option.palette.highlight().color()
+        if isinstance(background_colors, list) and background_colors:
+            for offset, background in enumerate(background_colors):
+                background_rect = QRectF(
+                    option.rect.left() + offset * half_day_width,
+                    option.rect.top(),
+                    half_day_width,
+                    option.rect.height(),
+                )
+                painter.fillRect(background_rect, background)
+            base_color = background_colors[len(background_colors) // 2]
+        else:
+            painter.fillRect(option.rect, base_color)
+
+        span = QRectF(option.rect)
+        bar_rect = span.adjusted(0, 5, 0, -5)
+        radius = bar_rect.height() / 2
+        if segment == "single":
+            bar_rect.setLeft(span.center().x() - half_day_width / 2)
+            bar_rect.setRight(span.center().x() + half_day_width / 2)
+        else:
+            if segment not in {"arrival", "both"}:
+                bar_rect.setLeft(span.left() - radius)
+            if segment not in {"departure", "both"}:
+                bar_rect.setRight(span.right() + radius)
+
+        path = QPainterPath()
+        path.addRoundedRect(bar_rect, radius, radius)
+        painter.fillPath(path, bar_color)
+        outline = QColor(bar_color)
+        outline.setAlpha(220)
+        outline_pen = QPen(outline, 1)
+        if status == "offer":
+            outline_pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(outline_pen)
+        painter.drawPath(path)
+
+        text = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        if text:
+            visible_color = self._composite_color(bar_color, base_color)
+            painter.setPen(
+                QColor("#FFFFFF") if visible_color.lightness() < 145 else QColor("#172033")
+            )
+            painter.drawText(
+                option.rect.adjusted(3, 0, -3, 0),
+                Qt.AlignmentFlag.AlignCenter,
+                text,
+            )
+
+        self._draw_grid(
+            painter,
+            option.rect,
+            start_column=index.column(),
+            half_day_width=half_day_width,
+            bar_rect=QRectF(option.rect).adjusted(0, 5, 0, -5),
+        )
+        painter.restore()
+
+    @staticmethod
+    def _composite_color(foreground: QColor, background: QColor) -> QColor:
+        alpha = foreground.alphaF()
+        return QColor(
+            round(background.red() + (foreground.red() - background.red()) * alpha),
+            round(background.green() + (foreground.green() - background.green()) * alpha),
+            round(background.blue() + (foreground.blue() - background.blue()) * alpha),
+        )
+
+    @staticmethod
+    def _draw_grid(
+        painter: QPainter,
+        rect,
+        *,
+        start_column: int,
+        half_day_width: int,
+        bar_rect: QRectF | None = None,
+    ) -> None:
+        painter.save()
+        painter.setPen(QPen(QColor("#D9E0EA"), 1))
+        half_columns = max(1, round(rect.width() / half_day_width))
+        for offset in range(1, half_columns + 1):
+            if (start_column + offset) % 2:
+                continue
+            boundary = rect.left() + offset * half_day_width
+            if bar_rect is None:
+                painter.drawLine(boundary, rect.top(), boundary, rect.bottom())
+            else:
+                painter.drawLine(boundary, rect.top(), boundary, round(bar_rect.top()))
+                painter.drawLine(boundary, round(bar_rect.bottom()), boundary, rect.bottom())
+        painter.drawLine(rect.left(), rect.bottom(), rect.right(), rect.bottom())
+        painter.restore()
 
 
 class OccupancyPage(QWidget):
@@ -59,7 +315,10 @@ class OccupancyPage(QWidget):
         self.booking_service = BookingService(session_factory)
         self.block_service = BlockService(session_factory)
         self.apartment_service = ApartmentService(session_factory)
+        self.owner_service = OwnerService(session_factory)
+        self.property_service = PropertyService(session_factory)
         self.customer_service = CustomerService(session_factory)
+        self.calendar_preferences = load_calendar_preferences()
         self._blocks: list[ApartmentBlock] = []
         self._calendar_start = date.today()
         self._build_ui()
@@ -98,6 +357,9 @@ class OccupancyPage(QWidget):
             self.period.addItem(label, days)
         self.period.setCurrentIndex(1)
         self.period_label = QLabel()
+        self.calendar_settings_button = QPushButton("⋯")
+        self.calendar_settings_button.setFixedWidth(42)
+        self.calendar_settings_button.setToolTip("Kalenderdarstellung einstellen")
         calendar_actions.addWidget(self.availability_button)
         calendar_actions.addSpacing(12)
         for widget in (self.previous_button, self.today_button, self.next_button):
@@ -106,6 +368,7 @@ class OccupancyPage(QWidget):
         calendar_actions.addWidget(self.period)
         calendar_actions.addStretch(1)
         calendar_actions.addWidget(self.period_label)
+        calendar_actions.addWidget(self.calendar_settings_button)
         layout.addLayout(calendar_actions)
 
         jump_actions = QHBoxLayout()
@@ -117,13 +380,9 @@ class OccupancyPage(QWidget):
         jump_actions.addWidget(self.jump_button)
         jump_actions.addStretch(1)
         layout.addLayout(jump_actions)
-        layout.addWidget(
-            QLabel(
-                "Gelb: Angebot · Unterkunftsfarbe: Reservierung · Dunkel: Buchung · "
-                "Grau: Sperre · Doppelklick öffnet oder erstellt einen Vorgang",
-                objectName="MutedText",
-            )
-        )
+        self.calendar_legend = QLabel(objectName="MutedText")
+        layout.addWidget(self.calendar_legend)
+        self._update_calendar_legend()
 
         self.accommodation_table = QTableWidget()
         self.accommodation_table.setColumnCount(1)
@@ -142,8 +401,15 @@ class OccupancyPage(QWidget):
         self.calendar.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.calendar.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.calendar.verticalHeader().setVisible(False)
-        self.calendar.horizontalHeader().setFixedHeight(48)
+        self.calendar_header = CalendarHeader(self.calendar)
+        self.calendar.setHorizontalHeader(self.calendar_header)
+        self.calendar_header.set_preferences(self.calendar_preferences)
+        self.accommodation_table.horizontalHeader().setFixedHeight(
+            self.calendar_header.height()
+        )
         self.calendar.setAlternatingRowColors(False)
+        self.calendar.setShowGrid(False)
+        self.calendar.setItemDelegate(CalendarBarDelegate(self.calendar))
         self.calendar.setWordWrap(False)
         self.calendar.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.calendar.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
@@ -167,7 +433,9 @@ class OccupancyPage(QWidget):
         self.next_button.clicked.connect(lambda: self._move_calendar(1))
         self.period.currentIndexChanged.connect(self._refresh_calendar)
         self.jump_button.clicked.connect(self._jump_to_date)
+        self.calendar_settings_button.clicked.connect(self._open_calendar_settings)
         self.calendar.itemDoubleClicked.connect(self._open_calendar_item)
+        self.accommodation_table.itemDoubleClicked.connect(self._open_apartment)
         self.calendar.verticalScrollBar().valueChanged.connect(
             self.accommodation_table.verticalScrollBar().setValue
         )
@@ -261,6 +529,28 @@ class OccupancyPage(QWidget):
         self._calendar_start = self.jump_date.date().toPython()
         self._refresh_calendar()
 
+    def _open_calendar_settings(self) -> None:
+        dialog = CalendarSettingsDialog(self.calendar_preferences, self)
+        if dialog.exec() != CalendarSettingsDialog.DialogCode.Accepted:
+            return
+        self.calendar_preferences = dialog.preferences()
+        save_calendar_preferences(self.calendar_preferences)
+        self.calendar_header.set_preferences(self.calendar_preferences)
+        self.accommodation_table.horizontalHeader().setFixedHeight(
+            self.calendar_header.height()
+        )
+        self._update_calendar_legend()
+        self._refresh_calendar()
+
+    def _update_calendar_legend(self) -> None:
+        preferences = self.calendar_preferences
+        self.calendar_legend.setText(
+            f"Angebot {preferences.offer_transparency} % transparent und gestrichelt · "
+            f"Reservierung {preferences.reservation_transparency} % transparent · "
+            f"Buchung deckend · Abgeschlossen {preferences.completed_transparency} % "
+            "transparent und grau · Sperre grau"
+        )
+
     def _refresh_calendar(self) -> None:
         days = self._calendar_days()
         end = self._calendar_start + timedelta(days=days - 1)
@@ -275,18 +565,15 @@ class OccupancyPage(QWidget):
         )
         self.accommodation_table.clearContents()
         self.accommodation_table.setRowCount(len(data.apartments))
+        self.calendar.clearSpans()
         self.calendar.clear()
         self.calendar.setRowCount(len(data.apartments))
-        self.calendar.setColumnCount(days)
-        self.calendar.setHorizontalHeaderLabels(
-            [
-                f"{GERMAN_WEEKDAYS[(self._calendar_start + timedelta(days=offset)).weekday()]}\n"
-                f"{(self._calendar_start + timedelta(days=offset)):%d.%m.}"
-                for offset in range(days)
-            ]
-        )
-        for column in range(days):
-            self.calendar.setColumnWidth(column, 54)
+        self.calendar.setColumnCount(days * 2)
+        self.calendar.setHorizontalHeaderLabels([""] * (days * 2))
+        self.calendar_header.set_dates(self._calendar_start, days)
+        half_day_width = self.calendar_preferences.day_width // 2
+        for column in range(days * 2):
+            self.calendar.setColumnWidth(column, half_day_width)
         rows = {item.id: row for row, item in enumerate(data.apartments)}
         for row, apartment in enumerate(data.apartments):
             label = QTableWidgetItem(
@@ -300,17 +587,26 @@ class OccupancyPage(QWidget):
             self.accommodation_table.setRowHeight(row, 28)
             self.calendar.setRowHeight(row, 28)
             row_color = self._calendar_row_color(color)
-            for column in range(days):
-                cell_date = self._calendar_start + timedelta(days=column)
-                item = QTableWidgetItem()
-                item.setData(
-                    Qt.ItemDataRole.UserRole,
-                    ("empty", apartment.id, cell_date),
-                )
-                item.setBackground(row_color)
-                self.calendar.setItem(row, column, item)
+            for day in range(days):
+                cell_date = self._calendar_start + timedelta(days=day)
+                for half in range(2):
+                    item = QTableWidgetItem()
+                    item.setData(
+                        Qt.ItemDataRole.UserRole,
+                        ("empty", apartment.id, cell_date),
+                    )
+                    item.setBackground(self._calendar_cell_color(row_color, cell_date))
+                    self.calendar.setItem(row, day * 2 + half, item)
         for booking in data.bookings:
-            if booking.status != "cancelled" and booking.apartment_id in rows:
+            display_status = self._display_status(booking)
+            if (
+                booking.status != "cancelled"
+                and booking.apartment_id in rows
+                and not (
+                    self.calendar_preferences.hide_completed
+                    and display_status == "completed"
+                )
+            ):
                 self._paint_booking(rows[booking.apartment_id], booking, days)
         for block in data.blocks:
             if block.apartment_id in rows:
@@ -325,47 +621,107 @@ class OccupancyPage(QWidget):
             round(255 + (color.blue() - 255) * opacity),
         )
 
+    def _calendar_cell_color(self, row_color: QColor, cell_date: date) -> QColor:
+        color = QColor(row_color)
+        if self.calendar_preferences.highlight_weekends and cell_date.weekday() >= 5:
+            color = self._blend_colors(color, QColor("#E2E8F0"), 0.35)
+        if self.calendar_preferences.highlight_today and cell_date == date.today():
+            color = self._blend_colors(color, QColor("#93C5FD"), 0.45)
+        return color
+
+    @staticmethod
+    def _blend_colors(base: QColor, overlay: QColor, opacity: float) -> QColor:
+        return QColor(
+            round(base.red() + (overlay.red() - base.red()) * opacity),
+            round(base.green() + (overlay.green() - base.green()) * opacity),
+            round(base.blue() + (overlay.blue() - base.blue()) * opacity),
+        )
+
+    @staticmethod
+    def _display_status(booking: Booking) -> str:
+        if booking.status == "booked" and booking.departure_date < date.today():
+            return "completed"
+        return booking.status
+
     def _paint_booking(self, row: int, booking: Booking, days: int) -> None:
         start = max(booking.arrival_date, self._calendar_start)
         end = min(booking.departure_date, self._calendar_start + timedelta(days=days - 1))
         color = QColor(booking.apartment.color)
-        if booking.status == "offer":
-            color = QColor("#FDE68A")
-        elif booking.status == "booked":
-            color = color.darker(115)
+        display_status = self._display_status(booking)
+        if display_status == "offer":
+            color.setAlphaF(1 - self.calendar_preferences.offer_transparency / 100)
+        elif display_status == "reserved":
+            color.setAlphaF(1 - self.calendar_preferences.reservation_transparency / 100)
+        elif display_status == "completed":
+            color = QColor("#64748B")
+            color.setAlphaF(1 - self.calendar_preferences.completed_transparency / 100)
         tooltip = (
             f"{booking.booking_number} · {STATUS_LABELS.get(booking.status, booking.status)}\n"
             f"{booking.customer.display_name}\n"
             f"{booking.arrival_date:%d.%m.%Y} – {booking.departure_date:%d.%m.%Y}"
         )
-        current = start
-        while current <= end:
-            column = (current - self._calendar_start).days
-            item = QTableWidgetItem(booking.booking_number if current == start else "")
-            item.setData(Qt.ItemDataRole.UserRole, ("booking", booking.id))
-            item.setToolTip(tooltip)
-            item.setBackground(color)
-            item.setForeground(QColor("#FFFFFF") if color.lightness() < 145 else QColor("#172033"))
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.calendar.setItem(row, column, item)
-            current += timedelta(days=1)
+        starts_here = start == booking.arrival_date
+        ends_here = end == booking.departure_date
+        start_day = (start - self._calendar_start).days
+        end_day = (end - self._calendar_start).days
+        if starts_here and ends_here and start == end:
+            start_column = start_day * 2
+            end_column = start_column + 1
+            segment = "single"
+        else:
+            start_column = start_day * 2 + (1 if starts_here else 0)
+            end_column = end_day * 2 + (0 if ends_here else 1)
+            if starts_here and ends_here:
+                segment = "both"
+            elif starts_here:
+                segment = "arrival"
+            elif ends_here:
+                segment = "departure"
+            else:
+                segment = "full"
+        column_count = end_column - start_column + 1
+
+        item = QTableWidgetItem(booking.booking_number)
+        item.setData(Qt.ItemDataRole.UserRole, ("booking", booking.id))
+        item.setToolTip(tooltip)
+        item.setData(CALENDAR_SEGMENT_ROLE, segment)
+        item.setData(
+            CALENDAR_BASE_COLOR_ROLE,
+            self._calendar_row_color(QColor(booking.apartment.color)),
+        )
+        item.setData(CALENDAR_BAR_COLOR_ROLE, color)
+        item.setData(CALENDAR_STATUS_ROLE, display_status)
+        background_colors = []
+        for column in range(start_column, end_column + 1):
+            cell_date = self._calendar_start + timedelta(days=column // 2)
+            background_colors.append(
+                self._calendar_cell_color(
+                    self._calendar_row_color(QColor(booking.apartment.color)),
+                    cell_date,
+                )
+            )
+        item.setData(CALENDAR_BACKGROUND_COLORS_ROLE, background_colors)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.calendar.setItem(row, start_column, item)
+        if column_count > 1:
+            self.calendar.setSpan(row, start_column, 1, column_count)
 
     def _paint_block(self, row: int, block: ApartmentBlock, days: int) -> None:
         start = max(block.start_date, self._calendar_start)
         end = min(block.end_date, self._calendar_start + timedelta(days=days - 1))
-        current = start
-        while current <= end:
-            column = (current - self._calendar_start).days
-            item = QTableWidgetItem("Sperre" if current == start else "")
-            item.setData(Qt.ItemDataRole.UserRole, ("block", block.id))
-            item.setToolTip(
-                f"Sperrzeit · {REASON_LABELS.get(block.reason, block.reason)}\n"
-                f"{block.start_date:%d.%m.%Y} – {block.end_date:%d.%m.%Y}"
-            )
-            item.setBackground(QColor("#CBD5E1"))
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.calendar.setItem(row, column, item)
-            current += timedelta(days=1)
+        start_column = (start - self._calendar_start).days * 2
+        column_count = ((end - start).days + 1) * 2
+        item = QTableWidgetItem("Sperre")
+        item.setData(Qt.ItemDataRole.UserRole, ("block", block.id))
+        item.setToolTip(
+            f"Sperrzeit · {REASON_LABELS.get(block.reason, block.reason)}\n"
+            f"{block.start_date:%d.%m.%Y} – {block.end_date:%d.%m.%Y}"
+        )
+        item.setBackground(QColor("#CBD5E1"))
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.calendar.setItem(row, start_column, item)
+        if column_count > 1:
+            self.calendar.setSpan(row, start_column, 1, column_count)
 
     def _open_calendar_item(self, item: QTableWidgetItem) -> None:
         item_data = item.data(Qt.ItemDataRole.UserRole)
@@ -394,6 +750,44 @@ class OccupancyPage(QWidget):
             try:
                 self.booking_service.update_booking(booking.id, dialog.booking_data())
                 self._refresh_calendar()
+            except Exception as error:
+                QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+
+    def _open_apartment(self, item: QTableWidgetItem) -> None:
+        item_data = item.data(Qt.ItemDataRole.UserRole)
+        if not item_data or item_data[0] != "apartment":
+            return
+        apartment_id = item_data[1]
+        apartment = self.apartment_service.get_apartment(apartment_id)
+        if apartment is None:
+            QMessageBox.warning(self, "Nicht gefunden", "Die Unterkunft existiert nicht mehr.")
+            self._refresh_calendar()
+            return
+
+        owners = self.owner_service.list_owners()
+        properties = self.property_service.list_properties()
+        if not is_unassigned_owner(apartment.owner) and all(
+            owner.id != apartment.owner.id for owner in owners
+        ):
+            owners.append(apartment.owner)
+        if not is_unassigned_property(apartment.property) and all(
+            property_item.id != apartment.property.id for property_item in properties
+        ):
+            properties.append(apartment.property)
+
+        dialog = ApartmentDialog(
+            self.session_factory,
+            owners,
+            properties,
+            apartment,
+            self,
+        )
+        if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
+            try:
+                self.apartment_service.update_apartment(
+                    apartment_id, dialog.apartment_data()
+                )
+                self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
 

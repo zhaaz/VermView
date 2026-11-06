@@ -100,7 +100,7 @@ Diese Tabelle bildet Angebote, Reservierungen, Buchungen und abgeschlossene oder
 | customer_id | Vertragspartner/Rechnungsempfänger |
 | status | offer, reserved, booked, completed oder cancelled |
 | arrival_date | erster belegter Tag |
-| departure_date | letzter vollständig blockierter Tag (einschließlich) |
+| departure_date | Abreisetag; an diesem Tag darf ein neuer Vorgang beginnen |
 | total_net | vereinbarter Nettobetrag |
 | tax_rate | bei Erstellung verwendeter Steuersatz |
 | total_gross | vereinbarter Bruttobetrag |
@@ -118,10 +118,16 @@ Vorgangsnummern werden transaktional über `number_sequences` im Format `V-0001`
 Statuswerte, Beträge, Gästezahl und Datumsreihenfolge werden zusätzlich durch
 Datenbank-Constraints abgesichert.
 
-Der Status folgt dem Ablauf Angebot → Reservierung → Buchung → Abgeschlossen. Angebot,
-Reservierung und Buchung können außerdem storniert werden. Abgeschlossene und stornierte
-Vorgänge sind Endzustände. Jede Änderung wird im Audit-Protokoll festgehalten und im
-Vorgangsdialog als Historie angezeigt.
+Der reguläre Statusablauf lautet Angebot → Reservierung → Buchung → Abgeschlossen. Ein
+Angebot darf auch direkt in eine Buchung überführt werden. Angebot, Reservierung und Buchung
+können storniert werden. Eine Stornierung kann wieder als Angebot, Reservierung oder Buchung
+reaktiviert werden; dabei wird die Verfügbarkeit erneut geprüft. Abgeschlossen bleibt ein
+Endzustand. Jede Änderung wird im Audit-Protokoll festgehalten und im Vorgangsdialog als
+Historie angezeigt.
+
+Eine Reservierungsfrist ist optional. Nach Ablauf bleibt die Reservierung unverändert bestehen
+und blockiert weiterhin den Zeitraum. VermView zeigt einen Hinweis an; eine Stornierung muss
+bewusst durch den Benutzer erfolgen.
 
 ### business_profiles
 
@@ -189,11 +195,15 @@ fehlgeschlagener Speichervorgang verbraucht dadurch keine Nummer.
 
 ## Konfliktregel
 
-Zwei blockierende Zeiträume überschneiden sich, wenn:
+Zwei blockierende Vorgänge überschneiden sich, wenn:
 
-`existing.start <= new.end AND existing.end >= new.start`
+`existing.start < new.end AND existing.end > new.start`
 
-Anreise- und Abreisetag gelten beide als blockiert. Eine Folgebuchung darf daher frühestens am Kalendertag nach der Abreise beginnen. Angebote und stornierte Vorgänge werden bei dieser Prüfung ignoriert. Die Prüfung erfolgt in der Fachlogik und erneut innerhalb der Speichertransaktion.
+Der Abreisetag ist nicht mehr vollständig blockiert. Eine Folgebuchung darf genau am
+Abreisetag des vorherigen Vorgangs beginnen. Angebote und stornierte Vorgänge werden bei
+dieser Prüfung ignoriert. Sperrzeiten bleiben dagegen einschließlich ihres Enddatums
+ganztägig blockierend. Die Prüfung erfolgt in der Fachlogik und erneut innerhalb der
+Speichertransaktion.
 
 ## Archivierungs- und Löschregeln
 

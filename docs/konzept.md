@@ -39,9 +39,18 @@ Ein Vorgang enthält mindestens Apartment, Zeitraum, Kunde, vereinbarten Gesamtp
 
 ### Zeitlogik
 
-Anreise- und Abreisetag sind einschließlich. Eine Buchung vom 3. bis 5. Dezember blockiert den 3., 4. und 5. Dezember vollständig. Das Apartment darf erst ab dem 6. Dezember erneut belegt werden. Diese Regel kann später als konfigurierbare Übergabe- oder Reinigungspufferregel erweitert werden.
+Der Abreisetag ist zugleich ein möglicher neuer Anreisetag. Eine Buchung vom 3. bis
+5. Dezember belegt die Nächte vom 3. auf den 4. und vom 4. auf den 5. Dezember. Am
+5. Dezember darf ein neuer Vorgang beginnen. Im Kalender treffen sich Abreise und neue
+Anreise in der Mitte der Tageszelle. Benötigte Reinigungs- oder Übergabezeiten werden bei
+Bedarf als Sperrzeit erfasst.
 
 Reservierungen und Buchungen blockieren den Zeitraum. Angebote und stornierte Vorgänge blockieren ihn nicht. Sperrzeiten blockieren ihn immer. Konflikte müssen vor dem Speichern geprüft werden.
+
+Ein Angebot kann direkt oder über eine Reservierung zur Buchung werden. Reservierungen können
+eine optionale Frist erhalten. Eine abgelaufene Frist erzeugt lediglich einen sichtbaren
+Hinweis; sie storniert den Vorgang nicht automatisch. Stornierungen benötigen keinen
+Pflichtgrund und können reaktiviert werden, sofern der Zeitraum noch verfügbar ist.
 
 ### Rechnungen
 

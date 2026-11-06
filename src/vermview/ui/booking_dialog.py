@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
+    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -70,7 +72,7 @@ class BookingDialog(QDialog):
         self.is_invoiced = booking is not None and self.booking_service.has_invoice(booking.id)
         self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
         self.setMinimumSize(760, 560)
-        self.resize(820, 620)
+        self.resize(984, 620)
         self._build_ui(apartments, customers)
         if booking is not None:
             self._load_booking(booking)
@@ -116,6 +118,14 @@ class BookingDialog(QDialog):
         )
         for value in allowed_statuses:
             self.status.addItem(STATUS_LABELS[value], value)
+        self.reservation_deadline_enabled = QCheckBox("Frist setzen")
+        self.reservation_deadline = QDateEdit(QDate.currentDate().addDays(3))
+        self.reservation_deadline.setCalendarPopup(True)
+        self.reservation_deadline.setDisplayFormat("dd.MM.yyyy")
+        deadline_row = QHBoxLayout()
+        deadline_row.addWidget(self.reservation_deadline_enabled)
+        deadline_row.addWidget(self.reservation_deadline)
+        deadline_row.addStretch(1)
         self.apartment = QComboBox()
         for item in apartments:
             self.apartment.addItem(f"{item.code} – {item.name}", item.id)
@@ -123,6 +133,7 @@ class BookingDialog(QDialog):
         for item in customers:
             self.customer.addItem(f"{item.customer_number} – {item.display_name}", item.id)
         assignment_form.addRow("Status*", self.status)
+        assignment_form.addRow("Reservierungsfrist", deadline_row)
         assignment_form.addRow("Unterkunft*", self.apartment)
         assignment_form.addRow("Kunde*", self.customer)
         details_layout.addWidget(assignment)
@@ -195,9 +206,14 @@ class BookingDialog(QDialog):
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
         self.customer.currentIndexChanged.connect(self._update_customer_details)
+        self.status.currentIndexChanged.connect(self._update_reservation_deadline)
+        self.reservation_deadline_enabled.toggled.connect(
+            self._update_reservation_deadline
+        )
         self.open_customer_button.clicked.connect(self._open_customer)
         layout.addWidget(buttons)
         self._update_customer_details()
+        self._update_reservation_deadline()
 
     def _lock_booking_fields(self) -> None:
         for field in (
@@ -210,6 +226,8 @@ class BookingDialog(QDialog):
             self.guest_count,
             self.total_gross,
             self.notes,
+            self.reservation_deadline_enabled,
+            self.reservation_deadline,
         ):
             field.setEnabled(False)
 
@@ -280,6 +298,11 @@ class BookingDialog(QDialog):
         self.guest_count.setValue(booking.guest_count)
         self.total_gross.setValue(float(booking.total_gross))
         self.notes.setPlainText(booking.notes or "")
+        if booking.reservation_expires_at is not None:
+            expires = booking.reservation_expires_at.date()
+            self.reservation_deadline_enabled.setChecked(True)
+            self.reservation_deadline.setDate(QDate(expires.year, expires.month, expires.day))
+        self._update_reservation_deadline()
 
     def _load_initial_values(
         self,
@@ -351,6 +374,17 @@ class BookingDialog(QDialog):
         ]
         self.customer_details.setText("\n".join(rows))
 
+    def _update_reservation_deadline(self) -> None:
+        is_reservation = self.status.currentData() == "reserved"
+        self.reservation_deadline_enabled.setEnabled(is_reservation and not self.is_invoiced)
+        if not is_reservation:
+            self.reservation_deadline_enabled.setChecked(False)
+        self.reservation_deadline.setEnabled(
+            is_reservation
+            and self.reservation_deadline_enabled.isChecked()
+            and not self.is_invoiced
+        )
+
     def _open_customer(self) -> None:
         customer = self._selected_customer()
         if customer is None:
@@ -402,6 +436,14 @@ class BookingDialog(QDialog):
         field.setFocus()
 
     def booking_data(self) -> BookingData:
+        reservation_expires_at = None
+        if (
+            self.status.currentData() == "reserved"
+            and self.reservation_deadline_enabled.isChecked()
+        ):
+            reservation_expires_at = datetime.combine(
+                self.reservation_deadline.date().toPython(), time.max
+            )
         return BookingData(
             apartment_id=self.apartment.currentData(),
             customer_id=self.customer.currentData(),
@@ -412,4 +454,5 @@ class BookingDialog(QDialog):
             guest_name=self.guest_name.text().strip() or None,
             guest_count=self.guest_count.value(),
             notes=self.notes.toPlainText().strip() or None,
+            reservation_expires_at=reservation_expires_at,
         )

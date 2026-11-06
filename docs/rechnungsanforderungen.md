@@ -52,13 +52,15 @@ Die Beherbergungsteuer soll konfigurierbar als Prozentsatz einer definierten Bem
 
 ## Zeitlogik
 
-Der Kalender blockiert auf Wunsch Anreise- und Abreisetag vollständig. Die berechneten Nächte entsprechen dagegen üblicherweise der Datumsdifferenz. Beispiel:
+Der Abreisetag steht wieder für eine neue Anreise zur Verfügung. Die berechneten Nächte
+entsprechen der Datumsdifferenz. Beispiel:
 
 - Aufenthalt 23.10. bis 01.11.
-- 10 blockierte Kalendertage bei einschließlich behandeltem Abreisetag
 - 9 berechnete Nächte
+- eine neue Vermietung darf am 01.11. beginnen
 
-Beide Werte müssen deshalb getrennt geführt werden.
+Reinigungs- oder Übergabezeiten, die einen Wechsel am selben Tag verhindern, werden als
+Sperrzeit geführt.
 
 ## Summen
 

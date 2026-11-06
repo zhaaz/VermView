@@ -38,7 +38,7 @@ class ReportingService:
 
     def annual_report(self, year: int) -> AnnualReport:
         start = date(year, 1, 1)
-        end = date(year, 12, 31)
+        end = date(year + 1, 1, 1)
         with self._session_factory() as session:
             apartments = list(
                 session.scalars(
@@ -51,8 +51,8 @@ class ReportingService:
                 session.scalars(
                     select(Booking).where(
                         Booking.status.in_(("reserved", "booked", "completed")),
-                        Booking.arrival_date <= end,
-                        Booking.departure_date >= start,
+                        Booking.arrival_date < end,
+                        Booking.departure_date > start,
                     )
                 )
             )
@@ -61,7 +61,7 @@ class ReportingService:
         for apartment in apartments:
             relevant = [item for item in bookings if item.apartment_id == apartment.id]
             occupied_days = sum(
-                (min(item.departure_date, end) - max(item.arrival_date, start)).days + 1
+                (min(item.departure_date, end) - max(item.arrival_date, start)).days
                 for item in relevant
             )
             reservations = sum(item.status == "reserved" for item in relevant)

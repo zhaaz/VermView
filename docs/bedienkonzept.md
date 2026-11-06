@@ -68,6 +68,18 @@ Die Prüfung unterscheidet fachlich:
 
 Ein Angebot wird als Hinweis angezeigt, verhindert aber keine neue Buchung.
 
+Im Belegungskalender bleibt die Unterkunftsfarbe für offene Vorgänge erhalten. Angebote und
+Reservierungen werden mit 35 Prozent Transparenz dargestellt; Angebote haben zusätzlich eine
+gestrichelte, Reservierungen eine durchgezogene Kontur. Buchungen sind vollständig deckend.
+Abgeschlossene sowie zeitlich bereits vergangene Buchungen erscheinen grau mit 60 Prozent
+Transparenz. Abreise und eine neue Anreise können sich in der Mitte desselben Tages treffen.
+
+Über den Schalter `⋯` kann die Kalenderdarstellung pro Benutzer angepasst werden. Dazu gehören
+Kalenderwochen, Monats- und Jahreszeilen, Wochenend- und Heute-Markierung, das Ausblenden
+abgeschlossener Vorgänge, drei Tagesbreiten sowie die Transparenz von Angeboten,
+Reservierungen und abgeschlossenen Vorgängen. Diese Anzeigeeinstellungen werden lokal
+gespeichert und verändern keine fachlichen Daten.
+
 ## Dashboard
 
 Die spätere Übersichtsseite zeigt kompakt:

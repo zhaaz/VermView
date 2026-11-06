@@ -36,9 +36,9 @@ def test_annual_report_groups_bookings_by_apartment(tmp_path) -> None:
     report = ReportingService(session_factory).annual_report(2028)
 
     assert report.active_apartments == 4
-    assert report.occupied_days == 5
+    assert report.occupied_days == 4
     assert report.bookings == 1
     assert report.revenue == Decimal("500.00")
     row = next(item for item in report.apartments if item.code == apartment.code)
-    assert row.occupied_days == 5
+    assert row.occupied_days == 4
     assert row.revenue == Decimal("500.00")

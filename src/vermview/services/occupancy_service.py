@@ -49,8 +49,8 @@ class OccupancyService:
                     select(Booking.apartment_id).where(
                         Booking.apartment_id.in_(apartment_ids),
                         Booking.status.in_(BLOCKING_BOOKING_STATUSES),
-                        Booking.arrival_date <= end_date,
-                        Booking.departure_date >= start_date,
+                        Booking.arrival_date < end_date,
+                        Booking.departure_date > start_date,
                     )
                 )
             )
@@ -58,7 +58,7 @@ class OccupancyService:
                 session.scalars(
                     select(ApartmentBlock.apartment_id).where(
                         ApartmentBlock.apartment_id.in_(apartment_ids),
-                        ApartmentBlock.start_date <= end_date,
+                        ApartmentBlock.start_date < end_date,
                         ApartmentBlock.end_date >= start_date,
                     )
                 )

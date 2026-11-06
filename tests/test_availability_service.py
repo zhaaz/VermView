@@ -33,7 +33,7 @@ def make_booking(
     )
 
 
-def test_inclusive_conflicts_and_nonblocking_offers(tmp_path) -> None:
+def test_same_day_changeovers_and_nonblocking_offers(tmp_path) -> None:
     data_dir = tmp_path / "availability"
     create_demo_data(data_dir)
     session_factory = make_session_factory(
@@ -55,27 +55,27 @@ def test_inclusive_conflicts_and_nonblocking_offers(tmp_path) -> None:
     )
     first = booking_service.create_booking(first_data)
 
+    following = booking_service.create_booking(
+        make_booking(
+            apartment_id,
+            customer_ids[1],
+            status="reserved",
+            start=date(2026, 12, 5),
+            end=date(2026, 12, 6),
+        )
+    )
+    assert following.booking_number == "V-0002"
+
     with pytest.raises(ValueError, match="V-0001"):
         booking_service.create_booking(
             make_booking(
                 apartment_id,
                 customer_ids[1],
                 status="reserved",
-                start=date(2026, 12, 5),
+                start=date(2026, 12, 4),
                 end=date(2026, 12, 6),
             )
         )
-
-    following = booking_service.create_booking(
-        make_booking(
-            apartment_id,
-            customer_ids[1],
-            status="reserved",
-            start=date(2026, 12, 6),
-            end=date(2026, 12, 7),
-        )
-    )
-    assert following.booking_number == "V-0002"
 
     offer = booking_service.create_booking(
         make_booking(

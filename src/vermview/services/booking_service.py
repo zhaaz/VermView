@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -15,11 +15,11 @@ from vermview.services.number_sequence_service import next_number
 
 CREATABLE_STATUSES = ("offer", "reserved", "booked")
 STATUS_TRANSITIONS = {
-    "offer": ("offer", "reserved", "cancelled"),
+    "offer": ("offer", "reserved", "booked", "cancelled"),
     "reserved": ("reserved", "booked", "cancelled"),
     "booked": ("booked", "completed", "cancelled"),
     "completed": ("completed",),
-    "cancelled": ("cancelled",),
+    "cancelled": ("cancelled", "offer", "reserved", "booked"),
 }
 
 
@@ -34,6 +34,7 @@ class BookingData:
     guest_name: str | None
     guest_count: int
     notes: str | None
+    reservation_expires_at: datetime | None = None
 
 
 class BookingService:
@@ -90,7 +91,6 @@ class BookingService:
             values = self._booking_values(data)
             booking = Booking(
                 booking_number=next_number(session, sequence_name="booking", prefix="V", width=4),
-                reservation_expires_at=None,
                 payment_status="open",
                 payment_date=None,
                 **values,

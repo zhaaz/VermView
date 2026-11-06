@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TypeVar
 
 from PySide6.QtCore import Qt
@@ -58,6 +59,10 @@ class BookingPage(QWidget):
                 objectName="PageSubtitle",
             )
         )
+        self.expired_reservations = QLabel()
+        self.expired_reservations.setObjectName("StatusBadge")
+        self.expired_reservations.setWordWrap(True)
+        layout.addWidget(self.expired_reservations)
 
         toolbar = QHBoxLayout()
         self.search = QLineEdit()
@@ -113,11 +118,22 @@ class BookingPage(QWidget):
 
     def refresh(self) -> None:
         self._bookings = self.service.list_bookings()
+        expired = [item for item in self._bookings if self._reservation_is_expired(item)]
+        if expired:
+            numbers = ", ".join(item.booking_number for item in expired)
+            self.expired_reservations.setText(
+                f"Reservierungsfrist abgelaufen: {numbers}. "
+                "Bitte prüfen und bei Bedarf manuell stornieren."
+            )
+        self.expired_reservations.setVisible(bool(expired))
         self.table.setRowCount(len(self._bookings))
         for row, booking in enumerate(self._bookings):
+            status_label = STATUS_LABELS.get(booking.status, booking.status)
+            if self._reservation_is_expired(booking):
+                status_label += " · Frist abgelaufen"
             values = (
                 booking.booking_number,
-                STATUS_LABELS.get(booking.status, booking.status),
+                status_label,
                 booking.arrival_date.strftime("%d.%m.%Y"),
                 booking.departure_date.strftime("%d.%m.%Y"),
                 f"{booking.apartment.code} – {booking.apartment.name}",
@@ -136,6 +152,14 @@ class BookingPage(QWidget):
                 self.table.setItem(row, column, item)
         self._apply_filter()
         self._update_actions()
+
+    @staticmethod
+    def _reservation_is_expired(booking: Booking) -> bool:
+        expires_at = booking.reservation_expires_at
+        if booking.status != "reserved" or expires_at is None:
+            return False
+        now = datetime.now(expires_at.tzinfo) if expires_at.tzinfo else datetime.now()
+        return expires_at < now
 
     def _apply_filter(self) -> None:
         needle = self.search.text().strip().casefold()
