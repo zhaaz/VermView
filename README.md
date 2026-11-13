@@ -17,6 +17,8 @@ Der aktuelle Entwicklungsstand enthält:
 - eigene Stammdaten für spätere Angebote und Rechnungen
 - fixierte Unterkunftsspalte, Jahreshinweis und Datumssprung im Belegungskalender
 - Rechnungserstellung mit fortlaufender Nummer, Daten-Snapshots und PDF-Ausgabe
+- Angebotserstellung direkt im Vorgang mit versionierten Nummern, Daten-Snapshots und PDF-Ausgabe
+- gemeinsamer Dokumente-Reiter für Angebote und Rechnungen
 - Jahresauswertung nach Unterkunft und integrierte Hilfe zum Arbeitsablauf
 - inklusive Verfügbarkeitsprüfung und Verwaltung von Apartment-Sperrzeiten
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge

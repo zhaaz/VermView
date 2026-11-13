@@ -67,6 +67,15 @@ Pflichtgrund und können reaktiviert werden, sofern der Zeitraum noch verfügbar
 - ausgestellte Rechnungen bleiben als unveränderlicher Daten- und Dokumentstand erhalten
 - Korrekturen erfolgen später über Storno- oder Korrekturrechnungen
 
+### Angebote und Dokumente
+
+- Angebote und Rechnungen werden direkt aus einem gespeicherten Vorgang erstellt
+- Dokumentstatus wird aus den tatsächlich vorhandenen Dokumenten abgeleitet und nicht als
+  zusätzlicher Vorgangsstatus gespeichert
+- mehrere nummerierte Angebotsstände pro Vorgang sind möglich
+- Kunden-, Absender-, Leistungs- und Preisdaten werden bei Erstellung unveränderlich übernommen
+- Angebotserstellung ändert den Status des Vorgangs nicht automatisch
+
 ### Protokolle
 
 VermView führt zwei getrennte Protokolle:

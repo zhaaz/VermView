@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import Apartment, AuditEvent, Booking, Customer, Invoice
+from vermview.models import Apartment, AuditEvent, Booking, Customer, Invoice, Offer
 from vermview.services.availability_service import ensure_booking_available
 from vermview.services.number_sequence_service import next_number
 
@@ -146,6 +146,11 @@ class BookingService:
             if booking is None:
                 raise LookupError("Der Vorgang wurde nicht gefunden.")
             self._ensure_not_invoiced(session, booking_id)
+            if session.scalar(select(Offer.id).where(Offer.booking_id == booking_id)) is not None:
+                raise ValueError(
+                    "Für diesen Vorgang wurde bereits ein Angebot erstellt. "
+                    "Er kann storniert, aber nicht endgültig gelöscht werden."
+                )
             snapshot = {
                 "booking_number": booking.booking_number,
                 "apartment_id": booking.apartment_id,

@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, time
 from decimal import Decimal
+from pathlib import Path
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -37,6 +40,8 @@ from vermview.services.booking_service import (
     BookingService,
 )
 from vermview.services.customer_service import CustomerService
+from vermview.services.invoice_service import InvoiceService
+from vermview.services.offer_service import OfferService
 from vermview.ui.customer_dialog import CustomerDialog
 from vermview.ui.date_input import DateInput
 
@@ -67,6 +72,10 @@ class BookingDialog(QDialog):
         super().__init__(parent)
         self.booking_service = BookingService(session_factory)
         self.customer_service = CustomerService(session_factory)
+        database_path = Path(str(session_factory.kw["bind"].url.database))
+        document_root = database_path.parent.parent / "documents"
+        self.offer_service = OfferService(session_factory, document_root / "offers")
+        self.invoice_service = InvoiceService(session_factory, document_root / "invoices")
         self.customers = customers
         self.booking = booking
         self.is_invoiced = booking is not None and self.booking_service.has_invoice(booking.id)
@@ -92,14 +101,14 @@ class BookingDialog(QDialog):
 
         title = QLabel(self.windowTitle(), objectName="DialogTitle")
         layout.addWidget(title)
-        if self.is_invoiced:
-            protection_label = QLabel(
-                "Für diesen Vorgang wurde eine Rechnung ausgestellt. "
-                "Die Vorgangsdaten sind geschützt."
-            )
-            protection_label.setWordWrap(True)
-            protection_label.setObjectName("StatusBadge")
-            layout.addWidget(protection_label)
+        self.protection_label = QLabel(
+            "Für diesen Vorgang wurde eine Rechnung ausgestellt. "
+            "Die Vorgangsdaten sind geschützt."
+        )
+        self.protection_label.setWordWrap(True)
+        self.protection_label.setObjectName("StatusBadge")
+        self.protection_label.setVisible(self.is_invoiced)
+        layout.addWidget(self.protection_label)
 
         self.tabs = QTabWidget()
         details_tab = QWidget()
@@ -185,6 +194,7 @@ class BookingDialog(QDialog):
         details_layout.addStretch(1)
 
         if self.booking is not None:
+            self._add_documents_tab()
             self._add_history_tab()
         layout.addWidget(self.tabs, 1)
 
@@ -248,6 +258,208 @@ class BookingDialog(QDialog):
         history_layout.addWidget(self.history_table)
         self.tabs.addTab(history_tab, "Historie")
         self._load_history()
+
+    def _add_documents_tab(self) -> None:
+        documents_tab = QWidget()
+        documents_layout = QVBoxLayout(documents_tab)
+        documents_layout.setContentsMargins(4, 10, 4, 4)
+        documents_layout.setSpacing(10)
+        self.document_status = QLabel()
+        self.document_status.setWordWrap(True)
+        documents_layout.addWidget(self.document_status)
+
+        self.documents_table = QTableWidget(0, 4)
+        self.documents_table.setHorizontalHeaderLabels(
+            ("Art", "Nummer", "Erstellt", "Betrag")
+        )
+        self.documents_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.documents_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.documents_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.documents_table.verticalHeader().setVisible(False)
+        header = self.documents_table.horizontalHeader()
+        header.setStretchLastSection(True)
+        documents_layout.addWidget(self.documents_table, 1)
+
+        actions = QHBoxLayout()
+        self.create_offer_button = QPushButton("Angebot erstellen")
+        self.create_invoice_button = QPushButton("Rechnung erstellen")
+        self.open_document_button = QPushButton("PDF öffnen")
+        actions.addWidget(self.create_offer_button)
+        actions.addWidget(self.create_invoice_button)
+        actions.addStretch(1)
+        actions.addWidget(self.open_document_button)
+        documents_layout.addLayout(actions)
+
+        self.create_offer_button.clicked.connect(self._create_offer)
+        self.create_invoice_button.clicked.connect(self._create_invoice)
+        self.open_document_button.clicked.connect(self._open_document)
+        self.documents_table.itemDoubleClicked.connect(lambda _item: self._open_document())
+        self.documents_table.itemSelectionChanged.connect(self._update_document_actions)
+        self.tabs.addTab(documents_tab, "Dokumente")
+        self._refresh_documents()
+
+    def _refresh_documents(self) -> None:
+        if self.booking is None:
+            return
+        offers = self.offer_service.list_offers(self.booking.id)
+        invoice = self.invoice_service.get_invoice_for_booking(self.booking.id)
+        documents = [
+            ("Angebot", item.offer_number, item.issued_at, item.gross_amount, item.pdf_path)
+            for item in offers
+        ]
+        if invoice is not None:
+            documents.append(
+                (
+                    "Rechnung",
+                    invoice.invoice_number,
+                    invoice.issued_at,
+                    invoice.gross_amount,
+                    invoice.pdf_path,
+                )
+            )
+        documents.sort(key=lambda item: item[2], reverse=True)
+        self.documents_table.setRowCount(len(documents))
+        for row, (kind, number, issued_at, amount, pdf_path) in enumerate(documents):
+            values = (
+                kind,
+                number,
+                issued_at.strftime("%d.%m.%Y"),
+                f"{amount:.2f} €".replace(".", ","),
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, pdf_path)
+                self.documents_table.setItem(row, column, item)
+        if len(offers) == 1:
+            offer_status = "1 Angebot erstellt"
+        elif offers:
+            offer_status = f"{len(offers)} Angebote erstellt"
+        else:
+            offer_status = "Kein Angebot erstellt"
+        invoice_status = (
+            f"Rechnung {invoice.invoice_number} erstellt"
+            if invoice is not None
+            else "Keine Rechnung erstellt"
+        )
+        self.document_status.setText(f"{offer_status} · {invoice_status}")
+        self.is_invoiced = invoice is not None
+        self._update_document_actions()
+
+    def _update_document_actions(self) -> None:
+        if self.booking is None:
+            return
+        self.open_document_button.setEnabled(self.documents_table.currentRow() >= 0)
+        self.create_offer_button.setEnabled(
+            self.booking.status in ("offer", "reserved", "booked") and not self.is_invoiced
+        )
+        self.create_invoice_button.setEnabled(
+            self.booking.status in ("booked", "completed") and not self.is_invoiced
+        )
+
+    def _create_offer(self) -> None:
+        if self.booking is None or self._warn_unsaved_document_data():
+            return
+        if (
+            QMessageBox.question(
+                self,
+                "Angebot erstellen",
+                "Aus dem gespeicherten Vorgangsstand wird ein nummeriertes Angebot als PDF "
+                "erstellt. Fortfahren?",
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            offer = self.offer_service.create_offer(self.booking.id)
+            self._refresh_documents()
+            QMessageBox.information(
+                self,
+                "Angebot erstellt",
+                f"Das Angebot {offer.offer_number} wurde als PDF gespeichert.",
+            )
+        except Exception as error:
+            QMessageBox.critical(self, "Angebot fehlgeschlagen", str(error))
+
+    def _create_invoice(self) -> None:
+        if self.booking is None or self._warn_unsaved_document_data():
+            return
+        tax_label, accepted = QInputDialog.getItem(
+            self,
+            "Steuersatz auswählen",
+            "Umsatzsteuersatz für diese Rechnung:",
+            ("0 %", "7 %", "19 %"),
+            1,
+            False,
+        )
+        if not accepted:
+            return
+        if (
+            QMessageBox.question(
+                self,
+                "Rechnung verbindlich ausstellen",
+                "Die Rechnung erhält eine fortlaufende Nummer. Der Vorgang ist danach gegen "
+                "Änderungen geschützt. Fortfahren?",
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            invoice = self.invoice_service.create_invoice(
+                self.booking.id,
+                tax_rate=Decimal(tax_label.removesuffix(" %")),
+            )
+            self._refresh_documents()
+            self.protection_label.setVisible(True)
+            self._lock_booking_fields()
+            self.save_button.setEnabled(False)
+            self.delete_button.setEnabled(False)
+            QMessageBox.information(
+                self,
+                "Rechnung erstellt",
+                f"Die Rechnung {invoice.invoice_number} wurde als PDF gespeichert.",
+            )
+        except Exception as error:
+            QMessageBox.critical(self, "Rechnung fehlgeschlagen", str(error))
+
+    def _open_document(self) -> None:
+        row = self.documents_table.currentRow()
+        if row < 0:
+            return
+        path = Path(self.documents_table.item(row, 0).data(Qt.ItemDataRole.UserRole))
+        if not path.exists():
+            QMessageBox.warning(
+                self, "PDF fehlt", "Die gespeicherte PDF-Datei wurde nicht gefunden."
+            )
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _warn_unsaved_document_data(self) -> bool:
+        if self.booking is None:
+            return True
+        stored = self.booking_service.get_booking(self.booking.id)
+        current = self.booking_data()
+        has_changes = stored is None or any(
+            (
+                stored.status != current.status,
+                stored.apartment_id != current.apartment_id,
+                stored.customer_id != current.customer_id,
+                stored.arrival_date != current.arrival_date,
+                stored.departure_date != current.departure_date,
+                stored.total_gross != current.total_gross,
+                (stored.guest_name or None) != current.guest_name,
+                stored.guest_count != current.guest_count,
+                (stored.notes or None) != current.notes,
+            )
+        )
+        if has_changes:
+            QMessageBox.warning(
+                self,
+                "Änderungen zuerst speichern",
+                "Dokumente verwenden den gespeicherten Vorgangsstand. Bitte die Änderungen "
+                "zuerst speichern und den Vorgang anschließend erneut öffnen.",
+            )
+        return has_changes
 
     def _load_history(self) -> None:
         if self.booking is None:

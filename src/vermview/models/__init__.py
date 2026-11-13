@@ -7,6 +7,7 @@ from vermview.models.business_profile import BusinessProfile
 from vermview.models.customer import Customer
 from vermview.models.invoice import Invoice
 from vermview.models.number_sequence import NumberSequence
+from vermview.models.offer import Offer
 from vermview.models.owner import Owner
 from vermview.models.property import Property
 
@@ -20,6 +21,7 @@ __all__ = [
     "Customer",
     "Invoice",
     "NumberSequence",
+    "Offer",
     "Owner",
     "Property",
 ]

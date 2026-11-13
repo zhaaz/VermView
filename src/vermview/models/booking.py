@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from vermview.models.apartment import Apartment
     from vermview.models.customer import Customer
     from vermview.models.invoice import Invoice
+    from vermview.models.offer import Offer
 
 BOOKING_STATUSES = ("offer", "reserved", "booked", "completed", "cancelled")
 PAYMENT_STATUSES = ("open", "partial", "paid")
@@ -62,3 +63,4 @@ class Booking(TimestampMixin, Base):
     apartment: Mapped[Apartment] = relationship(back_populates="bookings")
     customer: Mapped[Customer] = relationship(back_populates="bookings")
     invoice: Mapped[Invoice | None] = relationship(back_populates="booking", uselist=False)
+    offers: Mapped[list[Offer]] = relationship(back_populates="booking")

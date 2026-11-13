@@ -37,7 +37,9 @@ def test_capacity_migration_recovers_interrupted_batch_with_booking(tmp_path) ->
     upgraded_engine = create_database_engine(database_path)
     assert "_alembic_tmp_apartments" not in inspect(upgraded_engine).get_table_names()
     with upgraded_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("20261031_06")
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "20261108_07"
+        )
         assert connection.scalar(text("SELECT max_guests FROM apartments WHERE id = 1")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM bookings")) == 1
 

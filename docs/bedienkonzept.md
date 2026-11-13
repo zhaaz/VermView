@@ -68,6 +68,19 @@ Die Prüfung unterscheidet fachlich:
 
 Ein Angebot wird als Hinweis angezeigt, verhindert aber keine neue Buchung.
 
+## Dokumente im Vorgang
+
+Ein gespeicherter Vorgang besitzt einen Reiter **Dokumente**. Dort werden erstellte Angebote
+und Rechnungen mit Nummer, Datum und Betrag angezeigt und können als PDF geöffnet werden.
+Angebote können aus Angeboten, Reservierungen und Buchungen erzeugt werden. Rechnungen sind
+auf Buchungen und abgeschlossene Vorgänge beschränkt.
+
+Die Dokumente übernehmen Kunde, Anschrift, Unterkunft, Zeitraum, Nächte und Preis aus dem
+zuletzt gespeicherten Vorgangsstand. Ungespeicherte Änderungen müssen vor der Erstellung
+gespeichert werden. Bereits erstellte Dokumente bleiben als unveränderlicher Snapshot erhalten;
+ein neues Angebot erzeugt einen weiteren nummerierten Angebotsstand. Nach Ausstellung einer
+Rechnung bleibt der Vorgang gegen weitere Änderungen geschützt.
+
 Im Belegungskalender bleibt die Unterkunftsfarbe für offene Vorgänge erhalten. Angebote und
 Reservierungen werden mit 35 Prozent Transparenz dargestellt; Angebote haben zusätzlich eine
 gestrichelte, Reservierungen eine durchgezogene Kontur. Buchungen sind vollständig deckend.

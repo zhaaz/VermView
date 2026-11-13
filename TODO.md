@@ -37,11 +37,14 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 
 ## Priorität 2 – Dokumente und Zahlungsablauf vervollständigen
 
-- [ ] Angebots-PDF mit unveränderlichem Daten-Snapshot erstellen
-- [ ] Angebotsnummern und Ablagekonzept fachlich festlegen
+- [x] Angebots-PDF mit unveränderlichem Daten-Snapshot erstellen
+- [x] fortlaufende Angebotsnummern und versionierte Ablage umsetzen
+- [x] Angebot und Rechnung direkt im Vorgang anzeigen und erstellen
 - [ ] Zahlungsstatus `offen`, `teilweise bezahlt` und `bezahlt` in der UI pflegen
 - [ ] Zahlungsdatum und interne Zahlungsnotiz zugänglich machen
 - [ ] Regeln für Korrektur- und Stornorechnungen festlegen
+- [ ] Gültigkeitsdatum und optionalen Freitext für Angebote ergänzen
+- [ ] festlegen, ob und wie Dokumente als „versendet“ markiert werden
 - [ ] Rechnungslayout fachlich und visuell abnehmen
 - [ ] Sonderfälle für Steuersätze und Beherbergungsteuer testen
 

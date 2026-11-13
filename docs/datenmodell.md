@@ -169,6 +169,28 @@ im Format `R-JJJJ-0001` vergeben. Beim Ausstellen werden Kunden- und Absenderdat
 Rechnungsposition unveränderlich gespeichert und eine PDF-Datei mit SHA-256-Prüfsumme erzeugt.
 Der zugrunde liegende Vorgang ist danach gegen Bearbeitung und Löschung geschützt.
 
+### offers
+
+| Feld | Zweck |
+|---|---|
+| id | interne ID |
+| offer_number | fortlaufende, eindeutige Angebotsnummer |
+| booking_id | zugehöriger Vorgang |
+| issued_at | Erstellungszeitpunkt |
+| service_start, service_end | angebotener Zeitraum |
+| gross_amount | festgeschriebener Gesamtpreis |
+| customer_snapshot | unveränderliche Kunden- und Anschriftdaten |
+| issuer_snapshot | unveränderliche Absenderdaten |
+| line_items_snapshot | unveränderliche Leistungspositionen |
+| pdf_path | gespeicherte PDF-Datei |
+| document_hash | SHA-256-Prüfsumme des PDFs |
+| created_at | Zeitstempel |
+
+Angebote erhalten eine Nummer im Format `A-JJJJ-0001`. Mehrere Angebotsstände pro Vorgang
+sind zulässig; bestehende Dokumente werden nicht überschrieben. Das Erstellen eines Angebots
+ändert den Vorgangsstatus nicht. Vorgänge mit Angebotsdokumenten können weiterbearbeitet und
+storniert, aber nicht mehr endgültig gelöscht werden.
+
 ### audit_events
 
 | Feld | Zweck |

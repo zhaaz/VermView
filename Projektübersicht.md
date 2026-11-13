@@ -18,9 +18,9 @@ Verfügbarkeitsprüfung über Reservierung und Buchung bis zur Rechnung und Ausw
 | Sprache | Python 3.12 bis 3.14 |
 | Oberfläche | PySide6 |
 | Datenbank | SQLite mit SQLAlchemy |
-| Migrationen | Alembic, aktuell 6 versionierte Migrationen |
+| Migrationen | Alembic, aktuell 7 versionierte Migrationen |
 | PDF-Ausgabe | Qt-basierte Rechnungserzeugung |
-| Tests | pytest, aktuell 35 Tests |
+| Tests | pytest, aktuell 36 Tests |
 | Codequalität | Ruff |
 | Paketierung | Hatchling; Windows-Build noch offen |
 | Betriebsart | Lokal, ein Benutzer, Schutz vor Mehrfachstart |
@@ -67,6 +67,10 @@ automatisierte Prüfungen und `docs/` für Fach- und Bedienkonzepte.
 
 ### Rechnungen und Auswertungen
 
+- gemeinsamer Dokumente-Reiter direkt im Vorgang
+- versionierte Angebote mit fortlaufender Nummer, unveränderlichen Snapshots und PDF-Ausgabe
+- abgeleiteter Dokumentstatus für erstellte Angebote und Rechnungen
+- Rechnung direkt aus einer Buchung oder einem abgeschlossenen Vorgang erstellen
 - fortlaufende Rechnungsnummern im Format `R-JJJJ-0001`
 - unveränderliche Snapshots von Kunde, Aussteller und Positionen
 - PDF-Ausgabe mit SHA-256-Prüfsumme
@@ -85,7 +89,6 @@ automatisierte Prüfungen und `docs/` für Fach- und Bedienkonzepte.
 
 ## Noch nicht umgesetzt oder unvollständig
 
-- Angebots-PDF
 - Pflege und Anzeige des Zahlungsstatus als vollständiger Arbeitsablauf
 - manuelle und automatische Backups
 - Backup-Manifest, Prüfsummen und geprüfte Wiederherstellung
@@ -121,9 +124,9 @@ pytest
 ruff check src tests
 ```
 
-Letzte lokale Verifikation am 6. November 2026:
+Letzte lokale Verifikation am 8. November 2026:
 
-- 35 Tests erfolgreich
+- 36 Tests erfolgreich
 - Ruff ohne Beanstandungen
 
 ## Nächster geplanter Schritt
@@ -134,6 +137,17 @@ Bedienprobleme und fachlichen Lücken gesammelt und als priorisierte nächste Au
 `TODO.md` übernommen.
 
 ## Änderungslog
+
+### 8. November 2026 – Dokumente im Vorgang
+
+- gemeinsamen Dokumente-Reiter im Vorgang ergänzt
+- Angebotserstellung mit Nummernkreis `A-JJJJ-0001`, PDF, SHA-256-Prüfsumme und
+  unveränderlichen Kunden-, Aussteller- und Leistungs-Snapshots umgesetzt
+- mehrere Angebotsstände je Vorgang ermöglicht
+- bestehende Rechnungserstellung direkt in den Vorgang integriert
+- Dokumentstatus aus vorhandenen Angeboten und Rechnungen abgeleitet
+- endgültiges Löschen von Vorgängen mit bereits erstelltem Angebot verhindert
+- siebte Datenbankmigration für Angebotsdokumente ergänzt
 
 ### 6. November 2026 – Kalender und Buchungsablauf
 

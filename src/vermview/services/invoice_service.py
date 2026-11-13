@@ -34,6 +34,10 @@ class InvoiceService:
                 )
             )
 
+    def get_invoice_for_booking(self, booking_id: int) -> Invoice | None:
+        with self._session_factory() as session:
+            return session.scalar(select(Invoice).where(Invoice.booking_id == booking_id))
+
     def list_eligible_bookings(self) -> list[Booking]:
         with self._session_factory() as session:
             return list(
