@@ -3,6 +3,8 @@
 import ntpath
 import sqlite3
 from contextlib import closing
+from datetime import datetime
+from uuid import uuid4
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
@@ -71,3 +73,14 @@ def restore_backup(archive: Path, destination: Path) -> None:
                     (str(destination.resolve() / INVOICES / name), invoice_id),
                 )
         staging.rename(destination)
+
+
+def automatic_backup(database: Path, folder: Path, *, keep: int = 14) -> Path:
+    """Save a new backup on startup, retaining the most recent automatic versions."""
+    folder.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    destination = folder / f"auto-{timestamp}-{uuid4().hex}.zip"
+    create_backup(database, destination)
+    for old in sorted(folder.glob("auto-*.zip"), reverse=True)[keep:]:
+        old.unlink()
+    return destination

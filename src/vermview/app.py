@@ -6,6 +6,7 @@ import sys
 from PySide6.QtCore import QLocale, QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from vermview.backup import automatic_backup
 from vermview.database import create_database_engine, make_session_factory, run_migrations
 from vermview.logging_config import configure_logging
 from vermview.paths import resolve_app_paths
@@ -20,9 +21,9 @@ def main() -> int:
     application.setOrganizationName("VermView")
     application.setStyleSheet(APP_STYLESHEET)
 
-    paths = resolve_app_paths()
     instance_lock: QLockFile | None = None
     try:
+        paths = resolve_app_paths()
         paths.create()
         instance_lock = QLockFile(str(paths.root / ".vermview.lock"))
         if not instance_lock.tryLock(100):
@@ -34,6 +35,15 @@ def main() -> int:
             return 0
 
         configure_logging(paths.logs)
+        if paths.database.is_file():
+            try:
+                automatic_backup(paths.database, paths.backups / 'automatic')
+            except Exception:
+                logging.exception('Automatische Datensicherung fehlgeschlagen')
+                QMessageBox.warning(
+                    None, 'Datensicherung',
+                    'Die automatische Sicherung ist fehlgeschlagen. Details stehen im Log.',
+                )
         run_migrations(paths.database)
         engine = create_database_engine(paths.database)
         with engine.connect() as connection:

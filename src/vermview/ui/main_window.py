@@ -6,12 +6,10 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -21,7 +19,6 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
-from vermview.backup import create_backup, restore_backup
 from vermview.ui.apartment_page import ApartmentPage
 from vermview.ui.booking_page import BookingPage
 from vermview.ui.business_profile_page import BusinessProfilePage
@@ -82,8 +79,6 @@ class MainWindow(QMainWindow):
                 page = ReportingPage(self.session_factory)
             elif title == "Hilfe":
                 page = HelpPage()
-            elif title == "Verwaltung":
-                page = self._backup_page()
             else:
                 page = self._create_page(title, subtitle, is_overview=index == 0)
             self.pages.addWidget(page)
@@ -96,51 +91,19 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         buttons[0].setChecked(True)
 
-    def _backup_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(36, 30, 36, 36)
-        layout.addWidget(QLabel("Datensicherung", objectName="PageTitle"))
-        save = QPushButton("Sicherung erstellen")
-        restore = QPushButton("In neuen Datenordner wiederherstellen")
-        save.clicked.connect(self._save_backup)
-        restore.clicked.connect(self._restore_backup)
-        layout.addWidget(save)
-        layout.addWidget(restore)
-        layout.addStretch()
-        return page
-
-    def _save_backup(self) -> None:
-        filename, _ = QFileDialog.getSaveFileName(
-            self, "Sicherung speichern", "VermView-Sicherung.zip", "ZIP (*.zip)"
-        )
-        if filename:
+        if QMessageBox.question(
+            self, "Wiederhergestellten Bestand verwenden",
+            "Soll VermView beim nächsten Start den wiederhergestellten Bestand öffnen? "
+            "Dein bisheriger Bestand bleibt im bisherigen Ordner erhalten.",
+        ) == QMessageBox.StandardButton.Yes:
             try:
-                create_backup(self.database_path, Path(filename))
-            except Exception as error:
-                QMessageBox.warning(self, "Sicherung fehlgeschlagen", str(error))
+                activate_data_root(destination)
+            except OSError as error:
+                QMessageBox.warning(self, "Datenordner", str(error))
             else:
-                QMessageBox.information(self, "Datensicherung", "Die Sicherung wurde gespeichert.")
-
-    def _restore_backup(self) -> None:
-        filename, _ = QFileDialog.getOpenFileName(self, "Sicherung wählen", "", "ZIP (*.zip)")
-        if not filename:
-            return
-        parent = QFileDialog.getExistingDirectory(self, "Übergeordneten Ordner auswählen")
-        if not parent:
-            return
-        destination = Path(parent) / "VermView-Wiederhergestellt"
-        try:
-            restore_backup(Path(filename), destination)
-        except Exception as error:
-            QMessageBox.warning(self, "Wiederherstellung fehlgeschlagen", str(error))
-        else:
-            QMessageBox.information(
-                self,
-                "Sicherung wiederhergestellt",
-                f"Datenordner: {destination}\n\n"
-                "Setze VERMVIEW_DATA_DIR beim nächsten Start auf diesen Ordner.",
-            )
+                QMessageBox.information(
+                    self, "Datenordner gespeichert", "Schließe VermView und starte es erneut."
+                )
 
     def _show_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
