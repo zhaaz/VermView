@@ -21,6 +21,26 @@ class HelpPage(QWidget):
         content_layout.setSpacing(14)
         sections = (
             (
+                "Erster Rundgang mit Testdaten",
+                "Lege unter Unterkünfte eine Testunterkunft mit Farbe und Gästezahl an. "
+                "Öffne Belegung und prüfe einen freien Zeitraum für zwei Gäste. "
+                "Wähle die Unterkunft aus, lege einen Testkunden an und speichere eine "
+                "Reservierung. Öffne den Balken im Kalender per Doppelklick und ändere "
+                "den Status auf Buchung. Nutze eine separate Testdatenbank zum Üben.",
+            ),
+            (
+                "Welche Tage bleiben frei?",
+                "Eine Reservierung vom 3. bis 5. Dezember blockiert alle drei Tage. "
+                "Die nächste Anreise ist am 6. Dezember möglich. Für die Abrechnung "
+                "entspricht der Aufenthalt zwei Nächten. Angebote halten keine Unterkunft frei.",
+            ),
+            (
+                "Wenn sich etwas ändert",
+                "Öffne den Vorgang im Kalender oder in der Vorgangsliste. Prüfe bei einer "
+                "Terminänderung die Verfügbarkeit erneut. Wähle bei einer Absage den "
+                "Status Storniert. Der Zeitraum wird frei und die Historie bleibt sichtbar.",
+            ),
+            (
                 "1. Grunddaten vorbereiten",
                 "Unter Stammdaten werden die eigenen Absender-, Steuer- und Bankangaben gepflegt. "
                 "Unterkünfte enthalten Name, Farbe und maximale Gästezahl. Kunden können vorab "
