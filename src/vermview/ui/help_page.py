@@ -21,6 +21,29 @@ class HelpPage(QWidget):
         content_layout.setSpacing(14)
         sections = (
             (
+                "Erste Übung mit einer Testdatenbank",
+                "Pflege unter Stammdaten fiktive Absenderdaten. Lege unter Unterkünfte "
+                "eine Testwohnung für zwei Gäste an. Lege einen Testkunden mit vollständiger "
+                "Rechnungsanschrift an. Verwende für diese Übung einen separaten Datenordner.",
+            ),
+            (
+                "Angebot erstellen und prüfen",
+                "Öffne Vorgänge und lege ein Angebot für die Testwohnung an. Wähle einen "
+                "freien Zeitraum mit zwei Nächten und trage 180 € als Bruttobetrag ein. "
+                "Speichere den Vorgang, öffne ihn erneut und wähle unter Dokumente "
+                "Angebot erstellen. In der Liste erscheint ein nummeriertes PDF. Prüfe "
+                "Empfänger, Zeitraum und Betrag im PDF.",
+            ),
+            (
+                "Testbuchung und Rechnung",
+                "Öffne das Angebot erneut und speichere es als Reservierung. Öffne den "
+                "Vorgang wieder und speichere ihn als Buchung. Im Kalender sollte die "
+                "Unterkunft einschließlich des Abreisetags blockiert sein. Öffne den "
+                "gespeicherten Vorgang und wähle unter Dokumente Rechnung erstellen. "
+                "Wähle für den Test den Steuersatz und bestätige. Öffne anschließend "
+                "das PDF und prüfe Rechnungsnummer, Empfänger und den Bruttobetrag von 180 €.",
+            ),
+            (
                 "1. Grunddaten vorbereiten",
                 "Unter Stammdaten werden die eigenen Absender-, Steuer- und Bankangaben gepflegt. "
                 "Unterkünfte enthalten Name, Farbe und maximale Gästezahl. Kunden können vorab "
