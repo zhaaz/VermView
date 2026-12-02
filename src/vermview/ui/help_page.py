@@ -80,7 +80,9 @@ class HelpPage(QWidget):
                 "7. Testdaten und Sicherheit",
                 "Demo-Daten werden in einem eigenen Datenordner erzeugt. Produktive Datenbanken, "
                 "PDFs, Protokolle und Backups gehören nicht in Git. Vor größeren Änderungen sollte "
-                "eine Datensicherung angelegt werden.",
+                "unter Verwaltung → Sicherung erstellen ein ZIP mit Datenbank und Rechnungen erstellt werden. "
+                "Für eine Wiederherstellung wähle das ZIP und einen übergeordneten Ordner. "
+                "Starte VermView anschließend mit dem angezeigten Datenordner.",
             ),
         )
         for title, description in sections:

@@ -1,0 +1,33 @@
+name: Desktop-Build
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -e ".[dev]" pyinstaller
+      - run: python -m pytest
+      - run: python -m PyInstaller --noconfirm --windowed --name VermView --collect-data vermview --add-data "src/vermview/migrations:vermview/migrations" src/vermview/__main__.py
+      - if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/VermView.app VermView-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VermView-${{ runner.os }}
+          path: |
+            VermView-macOS.zip
+            dist/VermView/
+          if-no-files-found: error
