@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from vermview.models.offer import Offer
 
 BOOKING_STATUSES = ("offer", "reserved", "booked", "completed", "cancelled")
+BOOKING_SOURCES = ("direct", "booking_com")
 PAYMENT_STATUSES = ("open", "partial", "paid")
 
 
@@ -47,6 +48,8 @@ class Booking(TimestampMixin, Base):
         ForeignKey("customers.id", ondelete="RESTRICT"), index=True
     )
     status: Mapped[str] = mapped_column(String(20), index=True)
+    source: Mapped[str] = mapped_column(String(30), default="direct", index=True)
+    split_group: Mapped[str | None] = mapped_column(String(36), index=True)
     arrival_date: Mapped[date] = mapped_column(Date, index=True)
     departure_date: Mapped[date] = mapped_column(Date, index=True)
     total_net: Mapped[Decimal] = mapped_column(Numeric(12, 2))

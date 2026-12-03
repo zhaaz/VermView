@@ -89,7 +89,10 @@ class OccupancyService:
             blocks = list(
                 session.scalars(
                     select(ApartmentBlock)
-                    .options(selectinload(ApartmentBlock.apartment))
+                    .options(
+                        selectinload(ApartmentBlock.apartment),
+                        selectinload(ApartmentBlock.category),
+                    )
                     .where(
                         ApartmentBlock.start_date <= end_date,
                         ApartmentBlock.end_date >= start_date,

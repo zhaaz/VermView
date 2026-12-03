@@ -95,14 +95,17 @@ gespeichert und verändern keine fachlichen Daten.
 
 ## Dashboard
 
-Die spätere Übersichtsseite zeigt kompakt:
+Die Übersichtsseite zeigt kompakt:
 
-- heutige und kommende Anreisen
-- heutige und kommende Abreisen
-- auslaufende Reservierungen
-- offene Rechnungen
-- letzte Backupprüfung
-- technische Warnungen
+- heutige Anreisen und Abreisen mit Unterkunft und Gast
+- aktuell belegte, aktive und heute freie Unterkünfte
+- abgelaufene Reservierungsfristen
+- Anzahl und Summe offener oder teilweise bezahlter Rechnungen
+- Zeitpunkt der letzten lokalen Datensicherung
+
+Schaltflächen führen direkt in den Kalender oder zur Rechnungsübersicht. Im Kalender
+stehen zusätzlich Vor- und Zurückspringen um jeweils eine Woche, der Sprung auf heute
+und die freie Auswahl eines Datums zur Verfügung.
 
 ## Barrierearme Darstellung
 

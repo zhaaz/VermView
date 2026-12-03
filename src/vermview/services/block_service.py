@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import Apartment, ApartmentBlock, AuditEvent
+from vermview.models import Apartment, ApartmentBlock, AuditEvent, CalendarCategory
 from vermview.models.apartment_block import BLOCK_REASONS
 from vermview.services.availability_service import ensure_block_available
 
@@ -20,6 +20,7 @@ class BlockData:
     end_date: date
     reason: str
     notes: str | None
+    category_id: int | None = None
 
 
 class BlockService:
@@ -30,7 +31,10 @@ class BlockService:
         with self._session_factory() as session:
             statement = (
                 select(ApartmentBlock)
-                .options(selectinload(ApartmentBlock.apartment))
+                .options(
+                    selectinload(ApartmentBlock.apartment),
+                    selectinload(ApartmentBlock.category),
+                )
                 .order_by(ApartmentBlock.start_date.desc(), ApartmentBlock.id.desc())
             )
             return list(session.scalars(statement))
@@ -39,7 +43,10 @@ class BlockService:
         with self._session_factory() as session:
             return session.scalar(
                 select(ApartmentBlock)
-                .options(selectinload(ApartmentBlock.apartment))
+                .options(
+                    selectinload(ApartmentBlock.apartment),
+                    selectinload(ApartmentBlock.category),
+                )
                 .where(ApartmentBlock.id == block_id)
             )
 
@@ -127,6 +134,10 @@ class BlockService:
             raise ValueError("Das Ende der Sperrzeit darf nicht vor ihrem Beginn liegen.")
         if data.reason not in BLOCK_REASONS:
             raise ValueError("Bitte einen gültigen Grund für die Sperrzeit auswählen.")
+        if data.category_id is not None:
+            category = session.get(CalendarCategory, data.category_id)
+            if category is None or not category.is_active:
+                raise ValueError("Bitte eine aktive Kalenderkategorie auswählen.")
         apartment = session.get(Apartment, data.apartment_id)
         current_apartment_id = current.apartment_id if current is not None else None
         if apartment is None or (not apartment.is_active and apartment.id != current_apartment_id):

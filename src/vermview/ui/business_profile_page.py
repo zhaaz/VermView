@@ -21,12 +21,18 @@ from vermview.services.business_profile_service import (
     BusinessProfileData,
     BusinessProfileService,
 )
+from vermview.services.undo_service import CallbackCommand, UndoManager, data_from_model
 
 
 class BusinessProfilePage(QWidget):
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        undo_manager: UndoManager | None = None,
+    ) -> None:
         super().__init__()
         self.service = BusinessProfileService(session_factory)
+        self.undo_manager = undo_manager or UndoManager(self)
         self._build_ui()
         self.refresh()
 
@@ -198,7 +204,20 @@ class BusinessProfilePage(QWidget):
 
     def _save(self) -> None:
         try:
-            self.service.save_profile(self.profile_data())
+            profile = self.service.get_profile()
+            before = (
+                data_from_model(BusinessProfileData, profile) if profile is not None else None
+            )
+            after = self.profile_data()
+            self.service.save_profile(after)
+            if before is not None:
+                self.undo_manager.push_applied(
+                    CallbackCommand(
+                        "Eigene Stammdaten geändert",
+                        lambda: self.service.save_profile(before),
+                        lambda: self.service.save_profile(after),
+                    )
+                )
             self.status_label.setText("Stammdaten wurden gespeichert.")
         except Exception as error:
             QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))

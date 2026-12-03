@@ -137,3 +137,109 @@ QHeaderView::section {
 }
 """
 
+DARK_STYLESHEET = APP_STYLESHEET + """
+QMainWindow, QWidget#RootWidget, QDialog, QStackedWidget, QTabWidget::pane {
+    background: #0F172A;
+    color: #E2E8F0;
+}
+QLabel, QGroupBox, QCheckBox, QRadioButton {
+    color: #E2E8F0;
+}
+QLabel#PageTitle, QLabel#DialogTitle, QLabel#CardTitle {
+    color: #F8FAFC;
+}
+QLabel#PageSubtitle, QLabel#MutedText {
+    color: #94A3B8;
+}
+QFrame#Card {
+    background: #172033;
+    border-color: #334155;
+}
+QGroupBox {
+    background: #172033;
+    color: #E2E8F0;
+    border-color: #334155;
+}
+QGroupBox::title {
+    color: #CBD5E1;
+    background: #0F172A;
+}
+QTabWidget::pane {
+    border: 1px solid #334155;
+}
+QTabBar::tab {
+    background: #172033;
+    color: #CBD5E1;
+    border: 1px solid #334155;
+    padding: 8px 14px;
+}
+QTabBar::tab:selected {
+    background: #334155;
+    color: #FFFFFF;
+}
+QTabBar::tab:hover {
+    background: #263449;
+}
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox,
+QDateEdit, QTableWidget, QListWidget {
+    background: #1E293B;
+    color: #E2E8F0;
+    border-color: #475569;
+    selection-background-color: #4F6BED;
+    selection-color: #FFFFFF;
+}
+QComboBox QAbstractItemView {
+    background: #1E293B;
+    color: #E2E8F0;
+    border: 1px solid #475569;
+    outline: 0;
+    selection-background-color: #4F6BED;
+    selection-color: #FFFFFF;
+}
+QComboBox QAbstractItemView::item {
+    min-height: 28px;
+    padding: 4px 8px;
+}
+QComboBox QAbstractItemView::item:hover,
+QComboBox QAbstractItemView::item:selected {
+    background: #4F6BED;
+    color: #FFFFFF;
+}
+QTableWidget {
+    alternate-background-color: #172033;
+    gridline-color: #334155;
+}
+QHeaderView::section {
+    background: #1E293B;
+    color: #CBD5E1;
+    border-color: #475569;
+}
+QPushButton {
+    background: #1E293B;
+    color: #E2E8F0;
+    border-color: #475569;
+}
+QPushButton:hover { background: #334155; }
+QPushButton:disabled {
+    background: #172033;
+    color: #64748B;
+    border-color: #334155;
+}
+QPushButton[primary="true"] {
+    background: #4F6BED;
+    color: #FFFFFF;
+    border-color: #6278E8;
+}
+QPushButton[primary="true"]:hover { background: #4058CF; }
+QMenu { background: #1E293B; color: #E2E8F0; }
+QMenu::item:selected { background: #334155; }
+QToolTip {
+    background: #1E293B;
+    color: #F8FAFC;
+    border: 1px solid #64748B;
+}
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background: #0F172A;
+}
+"""
+

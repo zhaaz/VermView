@@ -33,7 +33,7 @@ def make_booking(
     )
 
 
-def test_same_day_changeovers_and_nonblocking_offers(tmp_path) -> None:
+def test_same_day_changeovers_and_all_active_statuses_block_overlaps(tmp_path) -> None:
     data_dir = tmp_path / "availability"
     create_demo_data(data_dir)
     session_factory = make_session_factory(
@@ -77,13 +77,23 @@ def test_same_day_changeovers_and_nonblocking_offers(tmp_path) -> None:
             )
         )
 
+    with pytest.raises(ValueError, match="V-0001"):
+        booking_service.create_booking(
+            make_booking(
+                apartment_id,
+                customer_ids[2],
+                status="offer",
+                start=date(2026, 12, 4),
+                end=date(2026, 12, 5),
+            )
+        )
     offer = booking_service.create_booking(
         make_booking(
             apartment_id,
             customer_ids[2],
             status="offer",
-            start=date(2026, 12, 4),
-            end=date(2026, 12, 5),
+            start=date(2026, 12, 6),
+            end=date(2026, 12, 8),
         )
     )
     assert offer.booking_number == "V-0003"
@@ -108,15 +118,16 @@ def test_same_day_changeovers_and_nonblocking_offers(tmp_path) -> None:
                 end=date(2026, 12, 12),
             )
         )
-    booking_service.create_booking(
-        make_booking(
-            apartment_id,
-            customer_ids[0],
-            status="offer",
-            start=date(2026, 12, 10),
-            end=date(2026, 12, 11),
+    with pytest.raises(ValueError, match="Sperrzeit"):
+        booking_service.create_booking(
+            make_booking(
+                apartment_id,
+                customer_ids[0],
+                status="offer",
+                start=date(2026, 12, 10),
+                end=date(2026, 12, 11),
+            )
         )
-    )
 
     with pytest.raises(ValueError, match="V-0001"):
         block_service.create_block(

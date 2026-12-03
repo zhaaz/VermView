@@ -35,24 +35,32 @@ from sqlalchemy.orm import Session, sessionmaker
 from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import (
     CREATABLE_STATUSES,
-    STATUS_TRANSITIONS,
     BookingData,
     BookingService,
 )
 from vermview.services.customer_service import CustomerService
+from vermview.services.document_integrity import DocumentIntegrityError, verify_document
 from vermview.services.invoice_service import InvoiceService
 from vermview.services.offer_service import OfferService
 from vermview.ui.customer_dialog import CustomerDialog
 from vermview.ui.date_input import DateInput
+from vermview.ui.document_editor_dialog import DocumentEditorDialog
 
 STATUS_OPTIONS = (
-    ("Angebot", "offer"),
-    ("Reservierung", "reserved"),
+    ("Anfrage", "offer"),
+    ("Reservierung (Altbestand)", "reserved"),
     ("Buchung", "booked"),
-    ("Abgeschlossen", "completed"),
+    ("Ausgecheckt", "completed"),
     ("Storniert", "cancelled"),
 )
 STATUS_LABELS = dict((value, label) for label, value in STATUS_OPTIONS)
+UI_STATUS_TRANSITIONS = {
+    "offer": ("offer", "booked"),
+    "reserved": ("reserved", "booked", "cancelled"),
+    "booked": ("booked", "completed", "cancelled"),
+    "completed": ("completed",),
+    "cancelled": ("cancelled", "booked"),
+}
 DELETED_RESULT = 2
 
 
@@ -121,12 +129,19 @@ class BookingDialog(QDialog):
         assignment_form = QFormLayout(assignment)
         self.status = QComboBox()
         allowed_statuses = (
-            STATUS_TRANSITIONS.get(self.booking.status, (self.booking.status,))
+            UI_STATUS_TRANSITIONS.get(self.booking.status, (self.booking.status,))
             if self.booking is not None
             else CREATABLE_STATUSES
         )
+        if self.booking is None or self.booking.status != "reserved":
+            allowed_statuses = tuple(
+                value for value in allowed_statuses if value != "reserved"
+            )
         for value in allowed_statuses:
             self.status.addItem(STATUS_LABELS[value], value)
+        self.source = QComboBox()
+        self.source.addItem("Direkt", "direct")
+        self.source.addItem("Booking.com", "booking_com")
         self.reservation_deadline_enabled = QCheckBox("Frist setzen")
         self.reservation_deadline = QDateEdit(QDate.currentDate().addDays(3))
         self.reservation_deadline.setCalendarPopup(True)
@@ -142,7 +157,8 @@ class BookingDialog(QDialog):
         for item in customers:
             self.customer.addItem(f"{item.customer_number} – {item.display_name}", item.id)
         assignment_form.addRow("Status*", self.status)
-        assignment_form.addRow("Reservierungsfrist", deadline_row)
+        assignment_form.addRow("Buchungsquelle*", self.source)
+        assignment_form.addRow("Reservierungsfrist (Altbestand)", deadline_row)
         assignment_form.addRow("Unterkunft*", self.apartment)
         assignment_form.addRow("Kunde*", self.customer)
         details_layout.addWidget(assignment)
@@ -228,6 +244,7 @@ class BookingDialog(QDialog):
     def _lock_booking_fields(self) -> None:
         for field in (
             self.status,
+            self.source,
             self.apartment,
             self.customer,
             self.arrival_date,
@@ -283,15 +300,18 @@ class BookingDialog(QDialog):
         actions = QHBoxLayout()
         self.create_offer_button = QPushButton("Angebot erstellen")
         self.create_invoice_button = QPushButton("Rechnung erstellen")
+        self.cancel_invoice_button = QPushButton("Rechnung stornieren")
         self.open_document_button = QPushButton("PDF öffnen")
         actions.addWidget(self.create_offer_button)
         actions.addWidget(self.create_invoice_button)
+        actions.addWidget(self.cancel_invoice_button)
         actions.addStretch(1)
         actions.addWidget(self.open_document_button)
         documents_layout.addLayout(actions)
 
         self.create_offer_button.clicked.connect(self._create_offer)
         self.create_invoice_button.clicked.connect(self._create_invoice)
+        self.cancel_invoice_button.clicked.connect(self._cancel_invoice)
         self.open_document_button.clicked.connect(self._open_document)
         self.documents_table.itemDoubleClicked.connect(lambda _item: self._open_document())
         self.documents_table.itemSelectionChanged.connect(self._update_document_actions)
@@ -304,7 +324,15 @@ class BookingDialog(QDialog):
         offers = self.offer_service.list_offers(self.booking.id)
         invoice = self.invoice_service.get_invoice_for_booking(self.booking.id)
         documents = [
-            ("Angebot", item.offer_number, item.issued_at, item.gross_amount, item.pdf_path)
+            (
+                "Angebot",
+                item.offer_number,
+                item.issued_at,
+                item.gross_amount,
+                item.pdf_path,
+                item.document_hash,
+                None,
+            )
             for item in offers
         ]
         if invoice is not None:
@@ -315,11 +343,34 @@ class BookingDialog(QDialog):
                     invoice.issued_at,
                     invoice.gross_amount,
                     invoice.pdf_path,
+                    invoice.document_hash,
+                    invoice.id,
                 )
             )
+            if invoice.cancellation is not None:
+                cancellation = invoice.cancellation
+                documents.append(
+                    (
+                        "Stornorechnung",
+                        cancellation.cancellation_number,
+                        cancellation.issued_at,
+                        cancellation.gross_amount,
+                        cancellation.pdf_path,
+                        cancellation.document_hash,
+                        None,
+                    )
+                )
         documents.sort(key=lambda item: item[2], reverse=True)
         self.documents_table.setRowCount(len(documents))
-        for row, (kind, number, issued_at, amount, pdf_path) in enumerate(documents):
+        for row, (
+            kind,
+            number,
+            issued_at,
+            amount,
+            pdf_path,
+            document_hash,
+            invoice_id,
+        ) in enumerate(documents):
             values = (
                 kind,
                 number,
@@ -330,6 +381,8 @@ class BookingDialog(QDialog):
                 item = QTableWidgetItem(value)
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, pdf_path)
+                    item.setData(Qt.ItemDataRole.UserRole + 1, invoice_id)
+                    item.setData(Qt.ItemDataRole.UserRole + 2, document_hash)
                 self.documents_table.setItem(row, column, item)
         if len(offers) == 1:
             offer_status = "1 Angebot erstellt"
@@ -337,11 +390,12 @@ class BookingDialog(QDialog):
             offer_status = f"{len(offers)} Angebote erstellt"
         else:
             offer_status = "Kein Angebot erstellt"
-        invoice_status = (
-            f"Rechnung {invoice.invoice_number} erstellt"
-            if invoice is not None
-            else "Keine Rechnung erstellt"
-        )
+        if invoice is None:
+            invoice_status = "Keine Rechnung erstellt"
+        elif invoice.cancellation is not None:
+            invoice_status = f"Rechnung {invoice.invoice_number} storniert"
+        else:
+            invoice_status = f"Rechnung {invoice.invoice_number} erstellt"
         self.document_status.setText(f"{offer_status} · {invoice_status}")
         self.is_invoiced = invoice is not None
         self._update_document_actions()
@@ -356,59 +410,42 @@ class BookingDialog(QDialog):
         self.create_invoice_button.setEnabled(
             self.booking.status in ("booked", "completed") and not self.is_invoiced
         )
+        invoice = self.invoice_service.get_invoice_for_booking(self.booking.id)
+        self.cancel_invoice_button.setEnabled(
+            invoice is not None and invoice.cancellation is None
+        )
 
     def _create_offer(self) -> None:
         if self.booking is None or self._warn_unsaved_document_data():
             return
-        if (
-            QMessageBox.question(
-                self,
-                "Angebot erstellen",
-                "Aus dem gespeicherten Vorgangsstand wird ein nummeriertes Angebot als PDF "
-                "erstellt. Fortfahren?",
-            )
-            != QMessageBox.StandardButton.Yes
-        ):
-            return
-        try:
-            offer = self.offer_service.create_offer(self.booking.id)
+        dialog = DocumentEditorDialog(
+            kind="Angebot",
+            booking_id=self.booking.id,
+            service=self.offer_service,
+            preview_dir=self.offer_service.preview_dir,
+            parent=self,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            offer = dialog.created_document
             self._refresh_documents()
             QMessageBox.information(
                 self,
                 "Angebot erstellt",
                 f"Das Angebot {offer.offer_number} wurde als PDF gespeichert.",
             )
-        except Exception as error:
-            QMessageBox.critical(self, "Angebot fehlgeschlagen", str(error))
 
     def _create_invoice(self) -> None:
         if self.booking is None or self._warn_unsaved_document_data():
             return
-        tax_label, accepted = QInputDialog.getItem(
-            self,
-            "Steuersatz auswählen",
-            "Umsatzsteuersatz für diese Rechnung:",
-            ("0 %", "7 %", "19 %"),
-            1,
-            False,
+        dialog = DocumentEditorDialog(
+            kind="Rechnung",
+            booking_id=self.booking.id,
+            service=self.invoice_service,
+            preview_dir=self.invoice_service.preview_dir,
+            parent=self,
         )
-        if not accepted:
-            return
-        if (
-            QMessageBox.question(
-                self,
-                "Rechnung verbindlich ausstellen",
-                "Die Rechnung erhält eine fortlaufende Nummer. Der Vorgang ist danach gegen "
-                "Änderungen geschützt. Fortfahren?",
-            )
-            != QMessageBox.StandardButton.Yes
-        ):
-            return
-        try:
-            invoice = self.invoice_service.create_invoice(
-                self.booking.id,
-                tax_rate=Decimal(tax_label.removesuffix(" %")),
-            )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            invoice = dialog.created_document
             self._refresh_documents()
             self.protection_label.setVisible(True)
             self._lock_booking_fields()
@@ -419,18 +456,53 @@ class BookingDialog(QDialog):
                 "Rechnung erstellt",
                 f"Die Rechnung {invoice.invoice_number} wurde als PDF gespeichert.",
             )
+
+    def _cancel_invoice(self) -> None:
+        if self.booking is None:
+            return
+        invoice = self.invoice_service.get_invoice_for_booking(self.booking.id)
+        if invoice is None or invoice.cancellation is not None:
+            return
+        reason, accepted = QInputDialog.getText(
+            self,
+            "Rechnung stornieren",
+            "Stornierungsgrund (optional):",
+        )
+        if not accepted:
+            return
+        if (
+            QMessageBox.warning(
+                self,
+                "Stornorechnung verbindlich erstellen",
+                f"Für {invoice.invoice_number} wird eine unveränderliche Stornorechnung "
+                "erstellt. Fortfahren?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        try:
+            cancellation = self.invoice_service.cancel_invoice(invoice.id, reason=reason)
+            self._refresh_documents()
+            QMessageBox.information(
+                self,
+                "Rechnung storniert",
+                f"Die Stornorechnung {cancellation.cancellation_number} wurde gespeichert.",
+            )
         except Exception as error:
-            QMessageBox.critical(self, "Rechnung fehlgeschlagen", str(error))
+            QMessageBox.critical(self, "Stornierung fehlgeschlagen", str(error))
 
     def _open_document(self) -> None:
         row = self.documents_table.currentRow()
         if row < 0:
             return
         path = Path(self.documents_table.item(row, 0).data(Qt.ItemDataRole.UserRole))
-        if not path.exists():
-            QMessageBox.warning(
-                self, "PDF fehlt", "Die gespeicherte PDF-Datei wurde nicht gefunden."
-            )
+        expected_hash = self.documents_table.item(row, 0).data(Qt.ItemDataRole.UserRole + 2)
+        try:
+            verify_document(path, expected_hash)
+        except DocumentIntegrityError as error:
+            QMessageBox.warning(self, "PDF-Integrität nicht bestätigt", str(error))
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
@@ -442,6 +514,7 @@ class BookingDialog(QDialog):
         has_changes = stored is None or any(
             (
                 stored.status != current.status,
+                stored.source != current.source,
                 stored.apartment_id != current.apartment_id,
                 stored.customer_id != current.customer_id,
                 stored.arrival_date != current.arrival_date,
@@ -494,6 +567,7 @@ class BookingDialog(QDialog):
 
     def _load_booking(self, booking: Booking) -> None:
         self._select(self.status, booking.status)
+        self._select(self.source, booking.source)
         self._select(self.apartment, booking.apartment_id)
         self._select(self.customer, booking.customer_id)
         self.arrival_date.setDate(
@@ -667,4 +741,5 @@ class BookingDialog(QDialog):
             guest_count=self.guest_count.value(),
             notes=self.notes.toPlainText().strip() or None,
             reservation_expires_at=reservation_expires_at,
+            source=self.source.currentData(),
         )

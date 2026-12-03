@@ -1,10 +1,12 @@
 # VermView
 
-VermView ist eine lokale Windows-Anwendung zur Verwaltung von bis zu etwa 30 Unterkünften.
+VermView ist eine lokale Desktop-Anwendung für Windows und macOS zur Verwaltung von bis zu etwa
+30 Unterkünften.
 
 Der aktuelle Entwicklungsstand enthält:
 
 - moderne PySide6-Hauptoberfläche mit vorbereiteter Navigation
+- kompaktes Dashboard für An- und Abreisen, Belegung, Fristen, Rechnungen und Backups
 - lokale SQLite-Datenbank
 - versionierte Datenbankmigrationen mit Alembic
 - Grundtabellen für Eigentümer, Objekte, Unterkünfte, Kunden und Audit-Ereignisse
@@ -17,13 +19,23 @@ Der aktuelle Entwicklungsstand enthält:
 - eigene Stammdaten für spätere Angebote und Rechnungen
 - fixierte Unterkunftsspalte, Jahreshinweis und Datumssprung im Belegungskalender
 - Rechnungserstellung mit fortlaufender Nummer, Daten-Snapshots und PDF-Ausgabe
+- Zahlungsstatus mit optionalem Zahlungsdatum und interner Notiz
 - Angebotserstellung direkt im Vorgang mit versionierten Nummern, Daten-Snapshots und PDF-Ausgabe
 - gemeinsamer Dokumente-Reiter für Angebote und Rechnungen
 - Jahresauswertung nach Unterkunft und integrierte Hilfe zum Arbeitsablauf
 - inklusive Verfügbarkeitsprüfung und Verwaltung von Apartment-Sperrzeiten
+- Schutz vor überlappenden aktiven Vorgängen bei weiterhin erlaubtem Wechsel am Abreisetag
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart
+- Kalender mit Wochensteuerung, Datumssprung, Zeitraumsauswahl, Drag-and-drop,
+  Größenänderung, Teilen und `Strg+Z`
+- sitzungsweite Rückgängig-/Wiederholen-Historie über `Strg+Z` und `Strg+Y`
+- kompakter zweizeiliger Kalenderkopf für kleine Laptopbildschirme
+- direkte und Booking.com-Buchungen mit eigener Farbe
+- bundesweite deutsche Feiertage, Dark Mode und konfigurierbare Kategorien
+- manuelle und tägliche automatische Datensicherungen mit Manifest und Prüfsummen
+- validierte Wiederherstellung mit automatischer Rückfallsicherung
 
 ## Voraussetzungen
 
@@ -82,15 +94,50 @@ Jahren, damit die langen Kalenderansichten geprüft werden können. Im Kalender 
 Ansicht auf 2, 4 oder 6 Wochen sowie auf 1, 2 oder 3 Jahre einstellen.
 Ein konkreter Ablauf steht im [manuellen Testplan](docs/manueller-testplan.md).
 
+Alternativ kann in einem vollständig leeren Projekt direkt oben rechts im **Kalender**
+die Schaltfläche **Testdaten laden** verwendet werden. Dieses kompakte Paket enthält vier
+Apartments, drei Kunden und sechs typische Kalenderfälle. Sobald eigene Apartments, Kunden
+oder Vorgänge existieren, verweigert die Funktion das Laden und verändert keine Daten.
+
+## Kalender testen
+
+- In einer freien Apartmentzeile mit gedrückter Maustaste einen Zeitraum aufziehen.
+- Balken in ein anderes Datum oder Apartment ziehen; die Änderung wird direkt gespeichert.
+- Am linken oder rechten Balkenrand ziehen, um den Aufenthalt zu verkürzen oder zu verlängern.
+- Mit `Strg+Z` reversible Änderungen zurücknehmen und mit `Strg+Y` wiederholen.
+- Einen Vorgang per Doppelklick öffnen oder per Rechtsklick an einem Tag teilen.
+- Stornierte Vorgänge über den Filter gelb einblenden.
+
 ## Tests
 
 ```powershell
 pytest
 ```
 
+## Datensicherung und Wiederherstellung
+
+Unter **Verwaltung** kann jederzeit eine Sicherung erstellt oder geprüft werden. Eine
+`.vvbackup`-Datei enthält die SQLite-Datenbank sowie alle erzeugten Angebote und Rechnungen.
+VermView legt außerdem beim ersten Programmstart eines Tages und vor einer notwendigen
+Datenbankmigration automatisch eine Sicherung im Ordner `backups` des Datenverzeichnisses an.
+
+Vor einer Wiederherstellung prüft VermView Dateigrößen, SHA-256-Prüfsummen, Schemaversion und
+Datenbankintegrität in einem getrennten Prüfverzeichnis. Der aktuelle Stand wird zusätzlich als
+Rückfallsicherung gespeichert. Nach erfolgreicher Wiederherstellung beendet sich VermView und
+muss neu gestartet werden.
+
+Mindestens eine aktuelle Sicherung sollte regelmäßig auf einen anderen Datenträger oder an einen
+logisch getrennten Speicherort kopiert werden.
+
 ## Dokumentation
 
 Die Dokumentation unter [docs](docs/) beschreibt den vereinbarten Umfang, das Datenmodell und die Roadmap.
+Hinweise zum Erstellen eigenständiger Windows- und macOS-Pakete stehen unter
+[packaging/BUILD.md](packaging/BUILD.md).
+Eine kompakte Installations- und Bedienungsanleitung steht unter
+[docs/kurzanleitung.md](docs/kurzanleitung.md).
+Der verbindliche Versions-, Update- und Rollback-Ablauf steht unter
+[docs/release-prozess.md](docs/release-prozess.md).
 
 ## Wichtiger Datenschutzhinweis
 

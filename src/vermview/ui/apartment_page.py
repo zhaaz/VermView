@@ -20,21 +20,33 @@ from sqlalchemy.orm import Session, sessionmaker
 from vermview.models import Apartment
 from vermview.services.owner_service import OwnerService
 from vermview.services.property_apartment_service import (
+    ApartmentData,
     ApartmentService,
     PropertyService,
     is_unassigned_owner,
     is_unassigned_property,
 )
+from vermview.services.undo_service import (
+    CallbackCommand,
+    CreateEntityCommand,
+    UndoManager,
+    data_from_model,
+)
 from vermview.ui.apartment_dialog import ApartmentDialog
 
 
 class ApartmentPage(QWidget):
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        undo_manager: UndoManager | None = None,
+    ) -> None:
         super().__init__()
         self.session_factory = session_factory
         self.service = ApartmentService(session_factory)
         self.owner_service = OwnerService(session_factory)
         self.property_service = PropertyService(session_factory)
+        self.undo_manager = undo_manager or UndoManager(self)
         self._apartments: list[Apartment] = []
         self._build_ui()
         self.refresh()
@@ -170,7 +182,16 @@ class ApartmentPage(QWidget):
         dialog = ApartmentDialog(self.session_factory, owners, properties, parent=self)
         if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
             try:
-                self.service.create_apartment(dialog.apartment_data())
+                data = dialog.apartment_data()
+                apartment = self.service.create_apartment(data)
+                self.undo_manager.push_applied(
+                    CreateEntityCommand(
+                        f"Unterkunft {apartment.code} angelegt",
+                        lambda data=data: self.service.create_apartment(data),
+                        self.service.delete_apartment,
+                        apartment.id,
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -196,7 +217,16 @@ class ApartmentPage(QWidget):
         dialog = ApartmentDialog(self.session_factory, owners, properties, apartment, self)
         if dialog.exec() == ApartmentDialog.DialogCode.Accepted:
             try:
-                self.service.update_apartment(apartment_id, dialog.apartment_data())
+                before = data_from_model(ApartmentData, apartment)
+                after = dialog.apartment_data()
+                self.service.update_apartment(apartment_id, after)
+                self.undo_manager.push_applied(
+                    CallbackCommand(
+                        f"Unterkunft {apartment.code} geändert",
+                        lambda: self.service.update_apartment(apartment_id, before),
+                        lambda: self.service.update_apartment(apartment_id, after),
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -216,6 +246,13 @@ class ApartmentPage(QWidget):
             return
         try:
             self.service.archive_apartment(apartment_id)
+            self.undo_manager.push_applied(
+                CallbackCommand(
+                    "Unterkunft archiviert",
+                    lambda: self.service.reactivate_apartment(apartment_id),
+                    lambda: self.service.archive_apartment(apartment_id),
+                )
+            )
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Archivieren fehlgeschlagen", str(error))
@@ -226,6 +263,13 @@ class ApartmentPage(QWidget):
             return
         try:
             self.service.reactivate_apartment(apartment_id)
+            self.undo_manager.push_applied(
+                CallbackCommand(
+                    "Unterkunft reaktiviert",
+                    lambda: self.service.archive_apartment(apartment_id),
+                    lambda: self.service.reactivate_apartment(apartment_id),
+                )
+            )
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Reaktivieren fehlgeschlagen", str(error))

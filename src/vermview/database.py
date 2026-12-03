@@ -4,12 +4,30 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 
 def sqlite_url(database_path: Path) -> str:
     return f"sqlite:///{database_path.as_posix()}"
+
+
+def migration_config(database_path: Path | None = None) -> Config:
+    config = Config()
+    config.set_main_option(
+        "script_location", str(Path(__file__).resolve().parent / "migrations")
+    )
+    if database_path is not None:
+        config.set_main_option("sqlalchemy.url", sqlite_url(database_path))
+    return config
+
+
+def get_head_revision() -> str:
+    revision = ScriptDirectory.from_config(migration_config()).get_current_head()
+    if revision is None:
+        raise RuntimeError("Keine aktuelle Datenbankmigration gefunden.")
+    return revision
 
 
 def create_database_engine(database_path: Path) -> Engine:
@@ -27,12 +45,7 @@ def create_database_engine(database_path: Path) -> Engine:
 
 def run_migrations(database_path: Path) -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    config = Config()
-    config.set_main_option(
-        "script_location", str(Path(__file__).resolve().parent / "migrations")
-    )
-    config.set_main_option("sqlalchemy.url", sqlite_url(database_path))
-    command.upgrade(config, "head")
+    command.upgrade(migration_config(database_path), "head")
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

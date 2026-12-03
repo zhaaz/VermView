@@ -11,6 +11,7 @@ htmlcov/
 
 # Virtuelle Umgebungen
 .venv/
+.tools/
 venv/
 env/
 
@@ -23,6 +24,7 @@ env/
 build/
 dist/
 *.spec
+!packaging/*.spec
 
 # Betriebssystem
 .DS_Store

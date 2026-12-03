@@ -11,6 +11,8 @@ from vermview.models.base import Base, utc_now
 
 if TYPE_CHECKING:
     from vermview.models.booking import Booking
+    from vermview.models.invoice_cancellation import InvoiceCancellation
+    from vermview.models.offer import Offer
 
 
 class Invoice(Base):
@@ -20,6 +22,9 @@ class Invoice(Base):
     invoice_number: Mapped[str] = mapped_column(String(40), unique=True, index=True)
     booking_id: Mapped[int] = mapped_column(
         ForeignKey("bookings.id", ondelete="RESTRICT"), unique=True, index=True
+    )
+    source_offer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("offers.id", ondelete="SET NULL"), index=True
     )
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     service_start: Mapped[date] = mapped_column(Date)
@@ -33,6 +38,13 @@ class Invoice(Base):
     line_items_snapshot: Mapped[str] = mapped_column(Text)
     pdf_path: Mapped[str] = mapped_column(Text)
     document_hash: Mapped[str] = mapped_column(String(64))
+    payment_status: Mapped[str] = mapped_column(String(20), default="open")
+    paid_at: Mapped[date | None] = mapped_column(Date)
+    payment_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     booking: Mapped[Booking] = relationship(back_populates="invoice")
+    source_offer: Mapped[Offer | None] = relationship()
+    cancellation: Mapped[InvoiceCancellation | None] = relationship(
+        back_populates="invoice", uselist=False
+    )

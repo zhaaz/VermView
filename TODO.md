@@ -1,6 +1,6 @@
 # VermView – TODO
 
-**Stand:** 6. November 2026
+**Stand:** 2. Dezember 2026
 
 Diese Liste beschreibt die nächsten konkreten Arbeitspakete. Erledigte historische Punkte
 bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nachvollziehbar.
@@ -9,11 +9,21 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 
 - [ ] neuen, vollständig leeren VermView-Datenordner anlegen
 - [ ] Erststart und automatische Datenbankmigration ohne vorhandene Daten prüfen
+- [x] neuen Kalender ohne Testdaten prüfen
+- [ ] Kalender-Testdatenpaket in einem zweiten leeren Projekt laden
+- [ ] Zeitraum aufziehen und neue Anfrage beziehungsweise Buchung speichern
+- [ ] direkte Buchung und Booking.com-Buchung farblich vergleichen
+- [ ] Vorgang horizontal und in ein anderes Apartment verschieben
+- [ ] Anreise und Abreise über die Balkenränder verändern
+- [ ] letzte Bewegung mit `Strg+Z` rückgängig machen
+- [ ] Vorgang teilen und zweiten Teil einem anderen Apartment zuordnen
+- [ ] stornierte Vorgänge ein- und ausblenden
+- [ ] Dark Mode und 4-, 6- sowie 8-Wochen-Ansicht prüfen
+- [ ] Verhalten auf einem kleinen Laptopfenster prüfen
 - [ ] vollständigen Grundablauf ohne vorbereitete Testdaten durchführen:
   - [ ] eigene Stammdaten anlegen
   - [ ] Eigentümer, Objekt, Unterkunft und Kunde anlegen
-  - [ ] Angebot, Reservierung und direkte Buchung anlegen
-  - [ ] Reservierungsfrist und Ablaufhinweis prüfen
+  - [ ] Anfrage und direkte Buchung anlegen
   - [ ] Stornierung und konfliktgeprüfte Reaktivierung prüfen
   - [ ] Wechselbelegung am gemeinsamen Abreise-/Anreisetag prüfen
   - [ ] Unterkunft und Vorgang per Doppelklick aus dem Kalender öffnen
@@ -24,15 +34,15 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 
 ## Danach: Priorität 1 – Datensicherheit und Wiederherstellung
 
-- [ ] manuelles Backup aus dem Bereich **Verwaltung** ermöglichen
-- [ ] automatische, versionierte Backups vorsehen
-- [ ] Backup-Manifest mit App-, Schema- und Erstellungsversion speichern
-- [ ] Prüfsummen für Datenbank und Dokumente erzeugen und prüfen
-- [ ] Aufbewahrungsregeln für ältere Sicherungsstände festlegen
-- [ ] Wiederherstellung mit ausdrücklicher Bestätigung implementieren
-- [ ] Wiederherstellung zunächst in einem Prüfverzeichnis validieren
-- [ ] Datenbankintegrität vor und nach Wiederherstellung prüfen
-- [ ] Rechnungs-PDFs gemeinsam mit der Datenbank sichern
+- [x] manuelles Backup aus dem Bereich **Verwaltung** ermöglichen
+- [x] automatische, versionierte Backups vorsehen
+- [x] Backup-Manifest mit App-, Schema- und Erstellungsversion speichern
+- [x] Prüfsummen für Datenbank und Dokumente erzeugen und prüfen
+- [x] Aufbewahrungsregeln für ältere Sicherungsstände festlegen
+- [x] Wiederherstellung mit ausdrücklicher Bestätigung implementieren
+- [x] Wiederherstellung zunächst in einem Prüfverzeichnis validieren
+- [x] Datenbankintegrität vor und nach Wiederherstellung prüfen
+- [x] Rechnungs-PDFs gemeinsam mit der Datenbank sichern
 - [ ] Backup- und Restore-Fälle automatisiert und manuell testen
 
 ## Priorität 2 – Dokumente und Zahlungsablauf vervollständigen
@@ -40,9 +50,13 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 - [x] Angebots-PDF mit unveränderlichem Daten-Snapshot erstellen
 - [x] fortlaufende Angebotsnummern und versionierte Ablage umsetzen
 - [x] Angebot und Rechnung direkt im Vorgang anzeigen und erstellen
-- [ ] Zahlungsstatus `offen`, `teilweise bezahlt` und `bezahlt` in der UI pflegen
-- [ ] Zahlungsdatum und interne Zahlungsnotiz zugänglich machen
-- [ ] Regeln für Korrektur- und Stornorechnungen festlegen
+- [x] Positionen mit eigenem Steuersatz manuell bearbeiten und ergänzen
+- [x] PDF-Vorschau vor der verbindlichen Dokumenterstellung ergänzen
+- [x] Rechnungspositionen aus dem neuesten Angebot übernehmen
+- [x] unveränderliche Stornorechnung mit optionalem Grund ergänzen
+- [x] Zahlungsstatus `offen`, `teilweise bezahlt` und `bezahlt` in der UI pflegen
+- [x] Zahlungsdatum und interne Zahlungsnotiz zugänglich machen
+- [ ] Regeln für Korrekturrechnungen und erneute Rechnung nach Storno festlegen
 - [ ] Gültigkeitsdatum und optionalen Freitext für Angebote ergänzen
 - [ ] festlegen, ob und wie Dokumente als „versendet“ markiert werden
 - [ ] Rechnungslayout fachlich und visuell abnehmen
@@ -50,36 +64,39 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 
 ## Priorität 3 – Bedienkomfort
 
-- [ ] Verwaltungsseite statt Platzhalter umsetzen
-- [ ] Dashboard mit relevanten Tageshinweisen und Kennzahlen ergänzen
-- [ ] Suche und Filter für Kunden, Unterkünfte, Vorgänge und Rechnungen ergänzen
-- [ ] Tages-, Wochen- und Monatsnavigation im Kalender ausbauen
+- [x] Verwaltungsseite statt Platzhalter umsetzen
+- [x] Dashboard mit relevanten Tageshinweisen und Kennzahlen ergänzen
+- [x] Suche und Filter für Kunden, Unterkünfte, Vorgänge und Rechnungen ergänzen
+- [x] Wochensteuerung, Heute-Sprung und freie Datumswahl im Kalender ergänzen
+- [ ] optionale Monatsnavigation im Kalender ergänzen
 - [ ] Tastaturreihenfolge, Shortcuts und Standardaktionen prüfen
+- [x] zentrale Rückgängig-/Wiederholen-Historie für reversible Vorgänge und Stammdaten ergänzen
 - [ ] Fokus-, Fehler- und Bestätigungszustände vereinheitlichen
 - [ ] Oberfläche auf typischen Laptop-Auflösungen vollständig testen
 - [ ] Barrierearme Kontraste und Skalierung unter Windows prüfen
 
 ## Priorität 4 – Stabilisierung und Diagnose
 
-- [ ] Diagnosebericht ohne unnötige personenbezogene Daten erzeugen
-- [ ] Fehlerfälle bei beschädigter oder gesperrter Datenbank testen
-- [ ] Wiederanlauf nach abgebrochenen Schreibvorgängen testen
-- [ ] Audit-Abdeckung aller fachlich wichtigen Änderungen prüfen
-- [ ] Migrationspfade von jeder veröffentlichten Schema-Version testen
-- [ ] Tests für Rechnungs-PDF und Dokument-Prüfsummen erweitern
+- [x] Diagnosebericht ohne unnötige personenbezogene Daten erzeugen
+- [x] Fehlerfall bei beschädigter Datenbank kontrolliert behandeln und testen
+- [x] Fehlerfall bei gesperrter Datenbank kontrolliert behandeln und testen
+- [x] Wiederanlauf nach abgebrochenen Schreibvorgängen testen
+- [x] Audit-Abdeckung aller fachlich wichtigen Änderungen einschließlich Backups prüfen
+- [x] Migrationspfade von jeder veröffentlichten Schema-Version testen
+- [x] Tests für Rechnungs-PDF und Dokument-Prüfsummen erweitern
 - [ ] Testabdeckung messen und kritische Lücken schließen
 - [ ] Performance mit 30 Unterkünften und mehrjährigen Demo-Daten prüfen
 
 ## Priorität 5 – Windows-Auslieferung
 
-- [ ] PyInstaller-Konfiguration erstellen
-- [ ] Datenbankmigrationen und Qt-Ressourcen in den Build aufnehmen
+- [x] PyInstaller-Konfiguration erstellen
+- [x] Datenbankmigrationen und Qt-Ressourcen in den Build aufnehmen
 - [ ] Build auf einem sauberen Windows-Testsystem prüfen
-- [ ] Installations- und Deinstallationsverfahren festlegen
+- [x] Installations- und Deinstallationsverfahren festlegen
 - [ ] Speicherorte und Benutzerrechte für Produktivdaten prüfen
-- [ ] Versionsanzeige und Release-Prozess festlegen
-- [ ] Update- und Rollback-Konzept dokumentieren
-- [ ] Anwenderdokumentation und Kurzanleitung erstellen
+- [x] Versionsanzeige und Release-Prozess festlegen
+- [x] Update- und Rollback-Konzept dokumentieren
+- [x] Anwenderdokumentation und Kurzanleitung erstellen
 
 ## Offene Fachentscheidungen
 
@@ -88,15 +105,18 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 - [ ] Regeln für endgültiges Löschen gegenüber Stornieren festlegen
 - [ ] entscheiden, ob Aufenthalte ohne Übernachtung zulässig sind
 - [ ] Regeln für Teilzahlungen und nachträgliche Zahlungskorrekturen festlegen
-- [ ] Aufbewahrungsdauer und Zielort automatischer Backups festlegen
-- [ ] Anforderungen an Rechnungsstorno und Korrekturrechnung abstimmen
-- [ ] entscheiden, welche Kennzahlen das Dashboard zuerst zeigen soll
+- [x] Aufbewahrungsdauer und Zielort automatischer Backups festlegen
+- [ ] Anforderungen an Korrekturrechnungen und Neuausstellung nach Storno abstimmen
+- [x] erste Dashboard-Kennzahlen festlegen: An-/Abreisen, Belegung, Fristen,
+  offene Rechnungen und letzter Sicherungsstand
+- [ ] festlegen, ob eine Teilung später als ein gemeinsamer Rechnungsvorgang behandelt wird
+- [ ] landesspezifische Feiertage zusätzlich zu den bundesweiten Feiertagen klären
 
 ## Qualität vor jedem Release
 
-- [ ] `pytest` vollständig erfolgreich
-- [ ] `ruff check src tests` ohne Beanstandungen
+- [x] `pytest` vollständig erfolgreich
+- [x] `ruff check src tests scripts` ohne Beanstandungen
 - [ ] manuellen Testplan mit frischem Demo-Datenbestand durchführen
-- [ ] neue Migration gegen leere und bestehende Datenbank testen
-- [ ] sicherstellen, dass keine Produktivdaten oder erzeugten Dokumente in Git liegen
-- [ ] `Projektübersicht.md`, `TODO.md` und `README.md` aktualisieren
+- [x] neue Migration gegen leere und bestehende Datenbank testen
+- [x] sicherstellen, dass keine Produktivdaten oder erzeugten Dokumente in Git liegen
+- [x] `Projektübersicht.md`, `TODO.md` und `README.md` aktualisieren

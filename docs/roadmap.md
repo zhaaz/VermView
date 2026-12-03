@@ -73,8 +73,9 @@
 
 ## Phase 5 – Bedienkomfort und Auslieferung
 
-- Dashboard
-- Tages-, Wochen- und Monatsnavigation
+- [x] kompaktes Tages-Dashboard
+- [x] Wochensteuerung, Heute-Sprung und freie Datumswahl
+- optionale Monatsnavigation
 - Filter und Suche
 - [x] erste Jahresauswertung nach Unterkunft
 - [x] integrierte Hilfe zum Arbeitsablauf

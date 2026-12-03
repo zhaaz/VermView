@@ -209,7 +209,7 @@ def test_upgrade_preserves_existing_master_data(tmp_path) -> None:
         assert connection.scalar(text("SELECT COUNT(*) FROM customers")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM properties")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM apartments")) == 1
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "20261108_07"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "20261202_10"
         assert connection.scalar(text("SELECT max_guests FROM apartments")) == 1
         assert connection.scalar(text("SELECT COUNT(*) FROM bookings")) == 0
 

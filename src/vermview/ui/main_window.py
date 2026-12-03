@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
-    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -19,17 +19,21 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview import __version__
+from vermview.services.undo_service import UndoManager
+from vermview.ui.administration_page import AdministrationPage
 from vermview.ui.apartment_page import ApartmentPage
 from vermview.ui.booking_page import BookingPage
 from vermview.ui.business_profile_page import BusinessProfilePage
+from vermview.ui.calendar_v2 import CalendarV2Page
 from vermview.ui.customer_page import CustomerPage
+from vermview.ui.dashboard_page import DashboardPage
 from vermview.ui.help_page import HelpPage
 from vermview.ui.invoice_page import InvoicePage
-from vermview.ui.occupancy_page import OccupancyPage
 from vermview.ui.reporting_page import ReportingPage
 
 PAGES: tuple[tuple[str, str], ...] = (
-    ("Belegung", "Kalender und Unterkunftsbelegung"),
+    ("Dashboard", "Tagesüberblick und wichtige offene Punkte"),
+    ("Kalender", "Kalenderzentrierte Buchungsverwaltung"),
     ("Vorgänge", "Angebote, Reservierungen und Buchungen"),
     ("Kunden", "Kontakt- und Rechnungsdaten"),
     ("Unterkünfte", "Wohnungen, Apartments und vermietbare Einheiten"),
@@ -46,9 +50,23 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.database_path = database_path
         self.session_factory = session_factory
+        self.undo_manager = UndoManager(self)
         self.setWindowTitle("VermView")
         self.setMinimumSize(1050, 680)
         self.resize(1280, 800)
+        self.undo_manager.notification.connect(
+            lambda message: self.statusBar().showMessage(message, 5000)
+        )
+        self.undo_manager.failed.connect(
+            lambda title, message: QMessageBox.warning(self, title, message)
+        )
+        self.undo_manager.state_changed.connect(self._refresh_current_page)
+        undo_shortcut = QShortcut(QKeySequence.StandardKey.Undo, self)
+        undo_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        undo_shortcut.activated.connect(self.undo_manager.undo)
+        redo_shortcut = QShortcut(QKeySequence.StandardKey.Redo, self)
+        redo_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        redo_shortcut.activated.connect(self.undo_manager.redo)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -59,17 +77,19 @@ class MainWindow(QMainWindow):
 
         sidebar, buttons = self._create_sidebar()
         self.pages = QStackedWidget()
-        for index, (title, subtitle) in enumerate(PAGES):
-            if title == "Belegung":
-                page = OccupancyPage(self.session_factory)
+        for title, _subtitle in PAGES:
+            if title == "Dashboard":
+                page = DashboardPage(self.database_path, self.session_factory)
+            elif title == "Kalender":
+                page = CalendarV2Page(self.session_factory, self.undo_manager)
             elif title == "Vorgänge":
-                page = BookingPage(self.session_factory)
+                page = BookingPage(self.session_factory, self.undo_manager)
             elif title == "Kunden":
-                page = CustomerPage(self.session_factory)
+                page = CustomerPage(self.session_factory, self.undo_manager)
             elif title == "Unterkünfte":
-                page = ApartmentPage(self.session_factory)
+                page = ApartmentPage(self.session_factory, self.undo_manager)
             elif title == "Stammdaten":
-                page = BusinessProfilePage(self.session_factory)
+                page = BusinessProfilePage(self.session_factory, self.undo_manager)
             elif title == "Rechnungen":
                 page = InvoicePage(
                     self.session_factory,
@@ -79,9 +99,21 @@ class MainWindow(QMainWindow):
                 page = ReportingPage(self.session_factory)
             elif title == "Hilfe":
                 page = HelpPage()
-            else:
-                page = self._create_page(title, subtitle, is_overview=index == 0)
+            elif title == "Verwaltung":
+                page = AdministrationPage(self.database_path, self.session_factory)
+            else:  # pragma: no cover - PAGES and page construction must stay exhaustive.
+                raise RuntimeError(f"Keine Seite für Navigationseintrag definiert: {title}")
             self.pages.addWidget(page)
+
+        dashboard = self.pages.widget(0)
+        if isinstance(dashboard, DashboardPage):
+            dashboard.calendar_requested.connect(lambda: self._show_page(1))
+            invoices_index = next(
+                index for index, item in enumerate(PAGES) if item[0] == "Rechnungen"
+            )
+            dashboard.invoices_requested.connect(
+                lambda: self._show_page(invoices_index)
+            )
 
         for index, button in enumerate(buttons):
             button.clicked.connect(lambda checked=False, page=index: self._show_page(page))
@@ -93,6 +125,14 @@ class MainWindow(QMainWindow):
 
     def _show_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
+        page = self.pages.currentWidget()
+        refresh = getattr(page, "refresh", None)
+        if callable(refresh):
+            refresh()
+
+    def _refresh_current_page(self) -> None:
+        if not hasattr(self, "pages"):
+            return
         page = self.pages.currentWidget()
         refresh = getattr(page, "refresh", None)
         if callable(refresh):
@@ -128,58 +168,3 @@ class MainWindow(QMainWindow):
         version.setStyleSheet("color: #77839B; padding: 8px 12px;")
         layout.addWidget(version)
         return sidebar, buttons
-
-    def _create_page(self, title: str, subtitle: str, *, is_overview: bool) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(36, 30, 36, 36)
-        layout.setSpacing(8)
-
-        layout.addWidget(QLabel(title, objectName="PageTitle"))
-        layout.addWidget(QLabel(subtitle, objectName="PageSubtitle"))
-        layout.addSpacing(20)
-
-        if is_overview:
-            layout.addWidget(self._database_card())
-        else:
-            layout.addWidget(
-                self._placeholder_card(
-                    "Bereich vorbereitet",
-                    "Diese Funktion wird in einem der nächsten Entwicklungsschritte ergänzt.",
-                )
-            )
-        layout.addStretch(1)
-        return page
-
-    def _database_card(self) -> QFrame:
-        card = QFrame(objectName="Card")
-        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(24, 22, 24, 22)
-        layout.setSpacing(10)
-
-        top = QHBoxLayout()
-        top.addWidget(QLabel("Systemstatus", objectName="CardTitle"))
-        top.addStretch(1)
-        top.addWidget(QLabel("Datenbank bereit", objectName="StatusBadge"))
-        layout.addLayout(top)
-        layout.addWidget(QLabel("VermView wurde erfolgreich gestartet.", objectName="MutedText"))
-        path_label = QLabel(f"Datenbank: {self.database_path}", objectName="MutedText")
-        path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        path_label.setWordWrap(True)
-        layout.addWidget(path_label)
-        return card
-
-    @staticmethod
-    def _placeholder_card(title: str, lines: str | Iterable[str]) -> QFrame:
-        card = QFrame(objectName="Card")
-        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(24, 22, 24, 22)
-        layout.setSpacing(10)
-        layout.addWidget(QLabel(title, objectName="CardTitle"))
-        text = lines if isinstance(lines, str) else "\n".join(lines)
-        label = QLabel(text, objectName="MutedText")
-        label.setWordWrap(True)
-        layout.addWidget(label)
-        return card

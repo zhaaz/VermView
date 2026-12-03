@@ -1,25 +1,44 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtGui import QPageSize, QPdfWriter, QTextDocument
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import AuditEvent, Booking, BusinessProfile, Invoice
+from vermview.models import (
+    AuditEvent,
+    Booking,
+    BusinessProfile,
+    Invoice,
+    InvoiceCancellation,
+    Offer,
+)
+from vermview.services.document_items import (
+    DocumentLineItem,
+    items_from_snapshot,
+    snapshot_json,
+    totals,
+    validate_line_items,
+)
+from vermview.services.document_pdf import render_document_pdf
 from vermview.services.number_sequence_service import next_number
+from vermview.services.offer_service import OfferService
 
 
 class InvoiceService:
+    PAYMENT_STATUSES = {"open", "partial", "paid"}
     def __init__(self, session_factory: sessionmaker[Session], document_dir: Path) -> None:
         self._session_factory = session_factory
         self._document_dir = document_dir
+
+    @property
+    def preview_dir(self) -> Path:
+        return self._document_dir.parent / "previews"
 
     def list_invoices(self) -> list[Invoice]:
         with self._session_factory() as session:
@@ -29,6 +48,7 @@ class InvoiceService:
                     .options(
                         selectinload(Invoice.booking).selectinload(Booking.customer),
                         selectinload(Invoice.booking).selectinload(Booking.apartment),
+                        selectinload(Invoice.cancellation),
                     )
                     .order_by(Invoice.issued_at.desc(), Invoice.invoice_number.desc())
                 )
@@ -36,7 +56,11 @@ class InvoiceService:
 
     def get_invoice_for_booking(self, booking_id: int) -> Invoice | None:
         with self._session_factory() as session:
-            return session.scalar(select(Invoice).where(Invoice.booking_id == booking_id))
+            return session.scalar(
+                select(Invoice)
+                .options(selectinload(Invoice.cancellation))
+                .where(Invoice.booking_id == booking_id)
+            )
 
     def list_eligible_bookings(self) -> list[Booking]:
         with self._session_factory() as session:
@@ -50,31 +74,88 @@ class InvoiceService:
                 )
             )
 
-    def create_invoice(self, booking_id: int, *, tax_rate: Decimal = Decimal("0.00")) -> Invoice:
-        if tax_rate not in (Decimal("0.00"), Decimal("7.00"), Decimal("19.00")):
+    def default_line_items(
+        self, booking_id: int, *, tax_rate: Decimal = Decimal("7.00")
+    ) -> tuple[list[DocumentLineItem], int | None]:
+        with self._session_factory() as session:
+            booking = self._get_booking(session, booking_id)
+            offer = session.scalar(
+                select(Offer)
+                .where(Offer.booking_id == booking_id)
+                .order_by(Offer.issued_at.desc(), Offer.offer_number.desc())
+            )
+            if offer is not None:
+                return items_from_snapshot(offer.line_items_snapshot), offer.id
+            quantity = Decimal(booking.billable_nights)
+            return (
+                [
+                    DocumentLineItem(
+                        description=(
+                            f"Unterkunft {booking.apartment.code} - {booking.apartment.name}"
+                        ),
+                        quantity=quantity,
+                        unit="Nächte",
+                        unit_gross=booking.total_gross / quantity,
+                        tax_rate=tax_rate,
+                    )
+                ],
+                None,
+            )
+
+    def preview_invoice(
+        self, booking_id: int, line_items: list[DocumentLineItem], path: Path
+    ) -> Path:
+        items = validate_line_items(line_items)
+        with self._session_factory() as session:
+            booking = self._get_booking(session, booking_id)
+            profile = session.get(BusinessProfile, 1)
+            OfferService._validate_profile(profile)
+            render_document_pdf(
+                path,
+                kind="Rechnung",
+                number=None,
+                issued_at=datetime.now(UTC),
+                service_start=booking.arrival_date,
+                service_end=booking.departure_date,
+                booking_number=booking.booking_number,
+                customer=OfferService._customer_snapshot(booking),
+                issuer=OfferService._issuer_snapshot(profile),
+                items=items,
+                footer=profile.invoice_footer,
+                preview=True,
+            )
+        return path
+
+    def create_invoice(
+        self,
+        booking_id: int,
+        *,
+        tax_rate: Decimal = Decimal("0.00"),
+        line_items: list[DocumentLineItem] | None = None,
+        source_offer_id: int | None = None,
+    ) -> Invoice:
+        if tax_rate < 0 or tax_rate > 100:
             raise ValueError("Bitte einen gültigen Steuersatz auswählen.")
+        if line_items is None:
+            line_items, detected_offer_id = self.default_line_items(
+                booking_id, tax_rate=tax_rate
+            )
+            source_offer_id = source_offer_id or detected_offer_id
+        items = validate_line_items(line_items)
         created_path: Path | None = None
         try:
             with self._session_factory.begin() as session:
-                booking = session.scalar(
-                    select(Booking)
-                    .options(selectinload(Booking.customer), selectinload(Booking.apartment))
-                    .where(Booking.id == booking_id)
-                )
-                if booking is None:
-                    raise LookupError("Der Vorgang wurde nicht gefunden.")
-                if booking.status not in ("booked", "completed"):
-                    raise ValueError("Rechnungen können nur aus Buchungen erstellt werden.")
+                booking = self._get_booking(session, booking_id)
                 if session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id)):
                     raise ValueError("Für diesen Vorgang wurde bereits eine Rechnung ausgestellt.")
+                if source_offer_id is not None and not session.scalar(
+                    select(Offer.id).where(
+                        Offer.id == source_offer_id, Offer.booking_id == booking_id
+                    )
+                ):
+                    raise ValueError("Das zugrunde liegende Angebot gehört nicht zum Vorgang.")
                 profile = session.get(BusinessProfile, 1)
-                if profile is None:
-                    raise ValueError("Bitte zuerst die eigenen Stammdaten vollständig speichern.")
-                if not (profile.company_name or profile.first_name or profile.last_name):
-                    raise ValueError("In den Stammdaten fehlt der Name des Rechnungsausstellers.")
-                if not (profile.street and profile.postal_code and profile.city):
-                    raise ValueError("In den Stammdaten fehlt die vollständige Absenderanschrift.")
-
+                OfferService._validate_profile(profile)
                 issued_at = datetime.now(UTC)
                 invoice_number = next_number(
                     session,
@@ -82,46 +163,43 @@ class InvoiceService:
                     prefix=f"R-{issued_at.year}",
                     width=4,
                 )
-                customer = self._customer_snapshot(booking)
-                issuer = self._issuer_snapshot(profile)
-                divisor = Decimal("1.00") + tax_rate / Decimal("100.00")
-                net_amount = (booking.total_gross / divisor).quantize(Decimal("0.01"))
-                tax_amount = booking.total_gross - net_amount
-                line_items = [
-                    {
-                        "description": (
-                            f"Unterkunft {booking.apartment.code} – {booking.apartment.name}"
-                        ),
-                        "quantity": booking.billable_nights,
-                        "unit": "Nächte",
-                        "net_amount": str(net_amount),
-                        "tax_rate": str(tax_rate),
-                        "tax_amount": str(tax_amount),
-                        "gross_amount": str(booking.total_gross),
-                    }
-                ]
+                customer = OfferService._customer_snapshot(booking)
+                issuer = OfferService._issuer_snapshot(profile)
+                net_amount, tax_amount, gross_amount = totals(items)
+                rates = {item.tax_rate for item in items}
+                aggregate_rate = next(iter(rates)) if len(rates) == 1 else Decimal("0.00")
                 invoice = Invoice(
                     invoice_number=invoice_number,
                     booking_id=booking.id,
+                    source_offer_id=source_offer_id,
                     issued_at=issued_at,
                     service_start=booking.arrival_date,
                     service_end=booking.departure_date,
                     net_amount=net_amount,
-                    tax_rate=tax_rate,
+                    tax_rate=aggregate_rate,
                     tax_amount=tax_amount,
-                    gross_amount=booking.total_gross,
+                    gross_amount=gross_amount,
                     customer_snapshot=json.dumps(customer, ensure_ascii=False),
                     issuer_snapshot=json.dumps(issuer, ensure_ascii=False),
-                    line_items_snapshot=json.dumps(line_items, ensure_ascii=False),
+                    line_items_snapshot=snapshot_json(items),
                     pdf_path="",
                     document_hash="",
                 )
                 session.add(invoice)
                 session.flush()
-                self._document_dir.mkdir(parents=True, exist_ok=True)
                 created_path = self._document_dir / f"{invoice_number}.pdf"
-                self._write_pdf(
-                    created_path, invoice, booking, customer, issuer, profile.invoice_footer
+                render_document_pdf(
+                    created_path,
+                    kind="Rechnung",
+                    number=invoice_number,
+                    issued_at=issued_at,
+                    service_start=booking.arrival_date,
+                    service_end=booking.departure_date,
+                    booking_number=booking.booking_number,
+                    customer=customer,
+                    issuer=issuer,
+                    items=items,
+                    footer=profile.invoice_footer,
                 )
                 invoice.pdf_path = str(created_path)
                 invoice.document_hash = hashlib.sha256(created_path.read_bytes()).hexdigest()
@@ -133,7 +211,7 @@ class InvoiceService:
                         entity_id=invoice.id,
                         summary=f"Rechnung {invoice_number} ausgestellt",
                         changes_json=json.dumps(
-                            {"booking_id": booking.id, "gross_amount": str(booking.total_gross)}
+                            {"booking_id": booking.id, "gross_amount": str(gross_amount)}
                         ),
                         app_version=__version__,
                     )
@@ -144,94 +222,145 @@ class InvoiceService:
                 created_path.unlink()
             raise
 
-    @staticmethod
-    def _customer_snapshot(booking: Booking) -> dict[str, str | None]:
-        customer = booking.customer
-        return {
-            "customer_number": customer.customer_number,
-            "name": customer.display_name,
-            "contact_person": customer.contact_person,
-            "street": customer.street,
-            "house_number": customer.house_number,
-            "address_extra": customer.address_extra,
-            "postal_code": customer.postal_code,
-            "city": customer.city,
-            "country": customer.country,
-        }
+    def cancel_invoice(self, invoice_id: int, *, reason: str | None = None) -> InvoiceCancellation:
+        created_path: Path | None = None
+        try:
+            with self._session_factory.begin() as session:
+                invoice = session.scalar(
+                    select(Invoice)
+                    .options(
+                        selectinload(Invoice.booking).selectinload(Booking.customer),
+                        selectinload(Invoice.booking).selectinload(Booking.apartment),
+                        selectinload(Invoice.cancellation),
+                    )
+                    .where(Invoice.id == invoice_id)
+                )
+                if invoice is None:
+                    raise LookupError("Die Rechnung wurde nicht gefunden.")
+                if invoice.cancellation is not None:
+                    raise ValueError("Diese Rechnung wurde bereits storniert.")
+                issued_at = datetime.now(UTC)
+                number = next_number(
+                    session,
+                    sequence_name=f"cancellation-{issued_at.year}",
+                    prefix=f"S-{issued_at.year}",
+                    width=4,
+                )
+                items = items_from_snapshot(invoice.line_items_snapshot)
+                customer = json.loads(invoice.customer_snapshot)
+                issuer = json.loads(invoice.issuer_snapshot)
+                cancellation = InvoiceCancellation(
+                    cancellation_number=number,
+                    invoice_id=invoice.id,
+                    issued_at=issued_at,
+                    reason=reason.strip() if reason and reason.strip() else None,
+                    net_amount=-invoice.net_amount,
+                    tax_amount=-invoice.tax_amount,
+                    gross_amount=-invoice.gross_amount,
+                    line_items_snapshot=invoice.line_items_snapshot,
+                    pdf_path="",
+                    document_hash="",
+                )
+                session.add(cancellation)
+                session.flush()
+                created_path = self._document_dir / f"{number}.pdf"
+                render_document_pdf(
+                    created_path,
+                    kind="Stornorechnung",
+                    number=number,
+                    issued_at=issued_at,
+                    service_start=invoice.service_start,
+                    service_end=invoice.service_end,
+                    booking_number=invoice.booking.booking_number,
+                    customer=customer,
+                    issuer=issuer,
+                    items=items,
+                    reference=f"Rechnung {invoice.invoice_number}",
+                    reason=cancellation.reason,
+                    reverse=True,
+                )
+                cancellation.pdf_path = str(created_path)
+                cancellation.document_hash = hashlib.sha256(
+                    created_path.read_bytes()
+                ).hexdigest()
+                session.add(
+                    AuditEvent(
+                        category="invoice",
+                        action="cancelled",
+                        entity_type="invoice",
+                        entity_id=invoice.id,
+                        summary=f"Rechnung {invoice.invoice_number} storniert ({number})",
+                        changes_json=json.dumps({"reason": cancellation.reason}),
+                        app_version=__version__,
+                    )
+                )
+                return cancellation
+        except Exception:
+            if created_path is not None and created_path.exists():
+                created_path.unlink()
+            raise
 
-    @staticmethod
-    def _issuer_snapshot(profile: BusinessProfile) -> dict[str, str | None]:
-        return {
-            field: getattr(profile, field)
-            for field in (
-                "company_name",
-                "first_name",
-                "last_name",
-                "street",
-                "house_number",
-                "address_extra",
-                "postal_code",
-                "city",
-                "country",
-                "email",
-                "phone",
-                "tax_number",
-                "vat_id",
-                "bank_name",
-                "iban",
-                "bic",
+    def update_payment(
+        self,
+        invoice_id: int,
+        *,
+        status: str,
+        paid_at: date | None = None,
+        note: str | None = None,
+    ) -> Invoice:
+        if status not in self.PAYMENT_STATUSES:
+            raise ValueError("Bitte einen gültigen Zahlungsstatus auswählen.")
+        normalized_note = note.strip() if note and note.strip() else None
+        with self._session_factory.begin() as session:
+            invoice = session.scalar(
+                select(Invoice)
+                .options(selectinload(Invoice.cancellation))
+                .where(Invoice.id == invoice_id)
             )
-        }
+            if invoice is None:
+                raise LookupError("Die Rechnung wurde nicht gefunden.")
+            if invoice.cancellation is not None:
+                raise ValueError("Der Zahlungsstatus einer stornierten Rechnung ist gesperrt.")
+            previous = {
+                "payment_status": invoice.payment_status,
+                "paid_at": invoice.paid_at.isoformat() if invoice.paid_at else None,
+                "payment_note": invoice.payment_note,
+            }
+            invoice.payment_status = status
+            invoice.paid_at = paid_at
+            invoice.payment_note = normalized_note
+            session.add(
+                AuditEvent(
+                    category="invoice",
+                    action="payment_updated",
+                    entity_type="invoice",
+                    entity_id=invoice.id,
+                    summary=f"Zahlungsstatus für {invoice.invoice_number} geändert",
+                    changes_json=json.dumps(
+                        {
+                            "before": previous,
+                            "after": {
+                                "payment_status": status,
+                                "paid_at": paid_at.isoformat() if paid_at else None,
+                                "payment_note": normalized_note,
+                            },
+                        },
+                        ensure_ascii=False,
+                    ),
+                    app_version=__version__,
+                )
+            )
+            return invoice
 
     @staticmethod
-    def _write_pdf(
-        path: Path,
-        invoice: Invoice,
-        booking: Booking,
-        customer: dict[str, str | None],
-        issuer: dict[str, str | None],
-        footer: str | None,
-    ) -> None:
-        def line(*parts: str | None) -> str:
-            return " ".join(html.escape(part) for part in parts if part)
-
-        issuer_name = issuer.get("company_name") or line(
-            issuer.get("first_name"), issuer.get("last_name")
+    def _get_booking(session: Session, booking_id: int) -> Booking:
+        booking = session.scalar(
+            select(Booking)
+            .options(selectinload(Booking.customer), selectinload(Booking.apartment))
+            .where(Booking.id == booking_id)
         )
-        customer_address = line(customer.get("street"), customer.get("house_number"))
-        customer_city = line(customer.get("postal_code"), customer.get("city"))
-        amount = f"{invoice.gross_amount:.2f} €".replace(".", ",")
-        net_amount = f"{invoice.net_amount:.2f} €".replace(".", ",")
-        tax_amount = f"{invoice.tax_amount:.2f} €".replace(".", ",")
-        tax_rate = f"{invoice.tax_rate:.2f} %".replace(".", ",")
-        content = f"""
-        <html><body style="font-family: Segoe UI, sans-serif; font-size: 10pt;">
-        <h2>{issuer_name}</h2>
-        <p>{line(issuer.get("street"), issuer.get("house_number"))}<br>
-        {line(issuer.get("postal_code"), issuer.get("city"))}</p>
-        <br><p><b>{html.escape(customer.get("name") or "")}</b><br>
-        {customer_address}<br>{customer_city}</p>
-        <h1>Rechnung {html.escape(invoice.invoice_number)}</h1>
-        <p>Rechnungsdatum: {invoice.issued_at:%d.%m.%Y}<br>
-        Vorgang: {html.escape(booking.booking_number)}<br>
-        Leistungszeitraum: {invoice.service_start:%d.%m.%Y} – {invoice.service_end:%d.%m.%Y}</p>
-        <table width="100%" cellspacing="0" cellpadding="8" border="1">
-        <tr><th align="left">Leistung</th><th>Umfang</th><th align="right">Betrag</th></tr>
-        <tr><td>{html.escape(booking.apartment.code)} – {html.escape(booking.apartment.name)}</td>
-        <td align="center">{booking.billable_nights} Nächte</td>
-        <td align="right">{amount}</td></tr></table>
-        <p align="right">Netto: {net_amount}<br>
-        Umsatzsteuer {tax_rate}: {tax_amount}</p>
-        <h2 align="right">Gesamt: {amount}</h2>
-        <p>{html.escape(footer or "")}</p>
-        <hr><p>Bank: {html.escape(issuer.get("bank_name") or "")} ·
-        IBAN: {html.escape(issuer.get("iban") or "")} ·
-        BIC: {html.escape(issuer.get("bic") or "")}</p>
-        </body></html>
-        """
-        writer = QPdfWriter(str(path))
-        writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-        writer.setTitle(f"Rechnung {invoice.invoice_number}")
-        document = QTextDocument()
-        document.setHtml(content)
-        document.print_(writer)
+        if booking is None:
+            raise LookupError("Der Vorgang wurde nicht gefunden.")
+        if booking.status not in ("booked", "completed"):
+            raise ValueError("Rechnungen können nur aus Buchungen erstellt werden.")
+        return booking

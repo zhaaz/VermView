@@ -1,17 +1,23 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtGui import QPageSize, QPdfWriter, QTextDocument
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
 from vermview.models import AuditEvent, Booking, BusinessProfile, Offer
+from vermview.services.document_items import (
+    DocumentLineItem,
+    snapshot_json,
+    totals,
+    validate_line_items,
+)
+from vermview.services.document_pdf import render_document_pdf
 from vermview.services.number_sequence_service import next_number
 
 
@@ -19,6 +25,10 @@ class OfferService:
     def __init__(self, session_factory: sessionmaker[Session], document_dir: Path) -> None:
         self._session_factory = session_factory
         self._document_dir = document_dir
+
+    @property
+    def preview_dir(self) -> Path:
+        return self._document_dir.parent / "previews"
 
     def list_offers(self, booking_id: int) -> list[Offer]:
         with self._session_factory() as session:
@@ -30,22 +40,54 @@ class OfferService:
                 )
             )
 
-    def create_offer(self, booking_id: int) -> Offer:
+    def default_line_items(self, booking_id: int) -> list[DocumentLineItem]:
+        with self._session_factory() as session:
+            booking = self._get_booking(session, booking_id)
+            quantity = Decimal(booking.billable_nights)
+            return [
+                DocumentLineItem(
+                    description=f"Unterkunft {booking.apartment.code} - {booking.apartment.name}",
+                    quantity=quantity,
+                    unit="Nächte",
+                    unit_gross=booking.total_gross / quantity,
+                    tax_rate=Decimal("7.00"),
+                )
+            ]
+
+    def preview_offer(
+        self, booking_id: int, line_items: list[DocumentLineItem], path: Path
+    ) -> Path:
+        items = validate_line_items(line_items)
+        with self._session_factory() as session:
+            booking = self._get_booking(session, booking_id)
+            profile = session.get(BusinessProfile, 1)
+            self._validate_profile(profile)
+            render_document_pdf(
+                path,
+                kind="Angebot",
+                number=None,
+                issued_at=datetime.now(UTC),
+                service_start=booking.arrival_date,
+                service_end=booking.departure_date,
+                booking_number=booking.booking_number,
+                customer=self._customer_snapshot(booking),
+                issuer=self._issuer_snapshot(profile),
+                items=items,
+                footer=profile.invoice_footer,
+                preview=True,
+            )
+        return path
+
+    def create_offer(
+        self, booking_id: int, *, line_items: list[DocumentLineItem] | None = None
+    ) -> Offer:
+        items = validate_line_items(
+            self.default_line_items(booking_id) if line_items is None else line_items
+        )
         created_path: Path | None = None
         try:
             with self._session_factory.begin() as session:
-                booking = session.scalar(
-                    select(Booking)
-                    .options(selectinload(Booking.customer), selectinload(Booking.apartment))
-                    .where(Booking.id == booking_id)
-                )
-                if booking is None:
-                    raise LookupError("Der Vorgang wurde nicht gefunden.")
-                if booking.status not in ("offer", "reserved", "booked"):
-                    raise ValueError(
-                        "Angebote können nur aus Angeboten, Reservierungen oder Buchungen "
-                        "erstellt werden."
-                    )
+                booking = self._get_booking(session, booking_id)
                 profile = session.get(BusinessProfile, 1)
                 self._validate_profile(profile)
                 issued_at = datetime.now(UTC)
@@ -57,34 +99,36 @@ class OfferService:
                 )
                 customer = self._customer_snapshot(booking)
                 issuer = self._issuer_snapshot(profile)
-                line_items = [
-                    {
-                        "description": (
-                            f"Unterkunft {booking.apartment.code} – {booking.apartment.name}"
-                        ),
-                        "quantity": booking.billable_nights,
-                        "unit": "Nächte",
-                        "gross_amount": str(booking.total_gross),
-                    }
-                ]
+                _net, _tax, gross = totals(items)
                 offer = Offer(
                     offer_number=offer_number,
                     booking_id=booking.id,
                     issued_at=issued_at,
                     service_start=booking.arrival_date,
                     service_end=booking.departure_date,
-                    gross_amount=booking.total_gross,
+                    gross_amount=gross,
                     customer_snapshot=json.dumps(customer, ensure_ascii=False),
                     issuer_snapshot=json.dumps(issuer, ensure_ascii=False),
-                    line_items_snapshot=json.dumps(line_items, ensure_ascii=False),
+                    line_items_snapshot=snapshot_json(items),
                     pdf_path="",
                     document_hash="",
                 )
                 session.add(offer)
                 session.flush()
-                self._document_dir.mkdir(parents=True, exist_ok=True)
                 created_path = self._document_dir / f"{offer_number}.pdf"
-                self._write_pdf(created_path, offer, booking, customer, issuer)
+                render_document_pdf(
+                    created_path,
+                    kind="Angebot",
+                    number=offer_number,
+                    issued_at=issued_at,
+                    service_start=booking.arrival_date,
+                    service_end=booking.departure_date,
+                    booking_number=booking.booking_number,
+                    customer=customer,
+                    issuer=issuer,
+                    items=items,
+                    footer=profile.invoice_footer,
+                )
                 offer.pdf_path = str(created_path)
                 offer.document_hash = hashlib.sha256(created_path.read_bytes()).hexdigest()
                 session.add(
@@ -95,7 +139,7 @@ class OfferService:
                         entity_id=offer.id,
                         summary=f"Angebot {offer_number} erstellt",
                         changes_json=json.dumps(
-                            {"booking_id": booking.id, "gross_amount": str(booking.total_gross)}
+                            {"booking_id": booking.id, "gross_amount": str(gross)}
                         ),
                         app_version=__version__,
                     )
@@ -105,6 +149,21 @@ class OfferService:
             if created_path is not None and created_path.exists():
                 created_path.unlink()
             raise
+
+    @staticmethod
+    def _get_booking(session: Session, booking_id: int) -> Booking:
+        booking = session.scalar(
+            select(Booking)
+            .options(selectinload(Booking.customer), selectinload(Booking.apartment))
+            .where(Booking.id == booking_id)
+        )
+        if booking is None:
+            raise LookupError("Der Vorgang wurde nicht gefunden.")
+        if booking.status not in ("offer", "reserved", "booked"):
+            raise ValueError(
+                "Angebote können nur aus Anfragen, Reservierungen oder Buchungen erstellt werden."
+            )
+        return booking
 
     @staticmethod
     def _validate_profile(profile: BusinessProfile | None) -> None:
@@ -146,50 +205,10 @@ class OfferService:
                 "country",
                 "email",
                 "phone",
+                "tax_number",
+                "vat_id",
+                "bank_name",
+                "iban",
+                "bic",
             )
         }
-
-    @staticmethod
-    def _write_pdf(
-        path: Path,
-        offer: Offer,
-        booking: Booking,
-        customer: dict[str, str | None],
-        issuer: dict[str, str | None],
-    ) -> None:
-        def line(*parts: str | None) -> str:
-            return " ".join(html.escape(part) for part in parts if part)
-
-        issuer_name = issuer.get("company_name") or line(
-            issuer.get("first_name"), issuer.get("last_name")
-        )
-        amount = f"{offer.gross_amount:.2f} €".replace(".", ",")
-        content = f"""
-        <html><body style="font-family: Segoe UI, sans-serif; font-size: 10pt;">
-        <h2>{issuer_name}</h2>
-        <p>{line(issuer.get("street"), issuer.get("house_number"))}<br>
-        {line(issuer.get("postal_code"), issuer.get("city"))}</p>
-        <br><p><b>{html.escape(customer.get("name") or "")}</b><br>
-        {line(customer.get("street"), customer.get("house_number"))}<br>
-        {line(customer.get("postal_code"), customer.get("city"))}</p>
-        <h1>Angebot {html.escape(offer.offer_number)}</h1>
-        <p>Erstellt am: {offer.issued_at:%d.%m.%Y}<br>
-        Vorgang: {html.escape(booking.booking_number)}<br>
-        Zeitraum: {offer.service_start:%d.%m.%Y} – {offer.service_end:%d.%m.%Y}</p>
-        <table width="100%" cellspacing="0" cellpadding="8" border="1">
-        <tr><th align="left">Leistung</th><th>Umfang</th><th align="right">Betrag</th></tr>
-        <tr><td>{html.escape(booking.apartment.code)} – 
-        {html.escape(booking.apartment.name)}</td>
-        <td align="center">{booking.billable_nights} Nächte</td>
-        <td align="right">{amount}</td></tr></table>
-        <h2 align="right">Gesamtpreis: {amount}</h2>
-        <p>Dieses Angebot wurde auf Grundlage des Vorgangs 
-        {html.escape(booking.booking_number)} erstellt.</p>
-        </body></html>
-        """
-        writer = QPdfWriter(str(path))
-        writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-        writer.setTitle(f"Angebot {offer.offer_number}")
-        document = QTextDocument()
-        document.setHtml(content)
-        document.print_(writer)

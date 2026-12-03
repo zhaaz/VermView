@@ -21,15 +21,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import BookingService
+from vermview.services.booking_undo import CreateBookingCommand, UpdateBookingCommand
 from vermview.services.customer_service import CustomerService
 from vermview.services.property_apartment_service import ApartmentService
+from vermview.services.undo_service import UndoManager
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
 
 STATUS_LABELS = {
-    "offer": "Angebot",
-    "reserved": "Reservierung",
+    "offer": "Anfrage",
+    "reserved": "Reservierung (Altbestand)",
     "booked": "Buchung",
-    "completed": "Abgeschlossen",
+    "completed": "Ausgecheckt",
     "cancelled": "Storniert",
 }
 
@@ -37,12 +39,17 @@ Assignment = TypeVar("Assignment", Apartment, Customer)
 
 
 class BookingPage(QWidget):
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        undo_manager: UndoManager | None = None,
+    ) -> None:
         super().__init__()
         self.session_factory = session_factory
         self.service = BookingService(session_factory)
         self.apartment_service = ApartmentService(session_factory)
         self.customer_service = CustomerService(session_factory)
+        self.undo_manager = undo_manager or UndoManager(self)
         self._bookings: list[Booking] = []
         self._build_ui()
         self.refresh()
@@ -55,7 +62,7 @@ class BookingPage(QWidget):
         layout.addWidget(QLabel("Vorgänge", objectName="PageTitle"))
         layout.addWidget(
             QLabel(
-                "Angebote, Reservierungen und Buchungen verwalten",
+                "Anfragen, Buchungen und ausgecheckte Aufenthalte verwalten",
                 objectName="PageSubtitle",
             )
         )
@@ -207,7 +214,17 @@ class BookingPage(QWidget):
         dialog = BookingDialog(self.session_factory, apartments, customers, parent=self)
         if dialog.exec() == BookingDialog.DialogCode.Accepted:
             try:
-                self.service.create_booking(dialog.booking_data())
+                data = dialog.booking_data()
+                booking = self.service.create_booking(data)
+                self.undo_manager.push_applied(
+                    CreateBookingCommand(
+                        self.service,
+                        data,
+                        booking.id,
+                        booking.booking_number,
+                        f"Vorgang {booking.booking_number} angelegt",
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -230,7 +247,18 @@ class BookingPage(QWidget):
             self.refresh()
         elif result == BookingDialog.DialogCode.Accepted:
             try:
-                self.service.update_booking(booking_id, dialog.booking_data())
+                before = BookingService.data_from_booking(booking)
+                after = dialog.booking_data()
+                self.service.update_booking(booking_id, after)
+                self.undo_manager.push_applied(
+                    UpdateBookingCommand(
+                        self.service,
+                        booking_id,
+                        before,
+                        after,
+                        f"Vorgang {booking.booking_number} geändert",
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))

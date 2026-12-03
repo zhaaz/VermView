@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from vermview.models import ApartmentBlock, Booking
 
-BLOCKING_BOOKING_STATUSES = ("reserved", "booked", "completed")
+BLOCKING_BOOKING_STATUSES = ("offer", "reserved", "booked", "completed")
 
 
 def ensure_booking_available(

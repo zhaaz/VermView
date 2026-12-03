@@ -1,0 +1,59 @@
+name: Release builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: VermView-Windows
+          - os: macos-latest
+            artifact: VermView-macOS
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run tests
+        run: python -m pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Run Ruff
+        run: python -m ruff check src tests scripts
+      - name: Build application
+        run: python -m PyInstaller --clean --noconfirm packaging/vermview.spec
+      - name: Smoke-test Windows application
+        if: runner.os == 'Windows'
+        run: python scripts/smoke_frozen.py dist/VermView/VermView.exe
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup fehlt auf dem Runner." }
+          & $iscc packaging\windows\vermview.iss
+      - name: Smoke-test macOS application
+        if: runner.os == 'macOS'
+        run: python scripts/smoke_frozen.py dist/VermView.app/Contents/MacOS/VermView
+      - name: Build macOS DMG
+        if: runner.os == 'macOS'
+        run: bash packaging/macos/create_dmg.sh 0.1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/installer/*.exe
+            dist/*.dmg
+          if-no-files-found: error

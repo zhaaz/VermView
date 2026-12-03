@@ -3,14 +3,15 @@ from __future__ import annotations
 import logging
 import sys
 
-from PySide6.QtCore import QLocale, QLockFile
+from PySide6.QtCore import QLocale, QLockFile, QSettings
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from vermview.database import create_database_engine, make_session_factory, run_migrations
+from vermview.database import create_database_engine, make_session_factory
 from vermview.logging_config import configure_logging
 from vermview.paths import resolve_app_paths
+from vermview.services.startup_backup import prepare_database_with_backups
 from vermview.ui.main_window import MainWindow
-from vermview.ui.styles import APP_STYLESHEET
+from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET
 
 
 def main() -> int:
@@ -18,7 +19,10 @@ def main() -> int:
     application = QApplication(sys.argv)
     application.setApplicationName("VermView")
     application.setOrganizationName("VermView")
-    application.setStyleSheet(APP_STYLESHEET)
+    application.setStyleSheet(
+        DARK_STYLESHEET if QSettings().value("appearance/dark_mode", False, type=bool)
+        else APP_STYLESHEET
+    )
 
     paths = resolve_app_paths()
     instance_lock: QLockFile | None = None
@@ -34,7 +38,7 @@ def main() -> int:
             return 0
 
         configure_logging(paths.logs)
-        run_migrations(paths.database)
+        prepare_database_with_backups(paths)
         engine = create_database_engine(paths.database)
         with engine.connect() as connection:
             connection.exec_driver_sql("SELECT 1")

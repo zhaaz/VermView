@@ -18,14 +18,25 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from vermview.models import Customer
-from vermview.services.customer_service import CustomerService
+from vermview.services.customer_service import CustomerData, CustomerService
+from vermview.services.undo_service import (
+    CallbackCommand,
+    CreateEntityCommand,
+    UndoManager,
+    data_from_model,
+)
 from vermview.ui.customer_dialog import CustomerDialog
 
 
 class CustomerPage(QWidget):
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        undo_manager: UndoManager | None = None,
+    ) -> None:
         super().__init__()
         self.service = CustomerService(session_factory)
+        self.undo_manager = undo_manager or UndoManager(self)
         self._customers: list[Customer] = []
         self._build_ui()
         self.refresh()
@@ -159,7 +170,16 @@ class CustomerPage(QWidget):
         dialog = CustomerDialog(parent=self)
         if dialog.exec() == CustomerDialog.DialogCode.Accepted:
             try:
-                self.service.create_customer(dialog.customer_data())
+                data = dialog.customer_data()
+                customer = self.service.create_customer(data)
+                self.undo_manager.push_applied(
+                    CreateEntityCommand(
+                        f"Kunde {customer.customer_number} angelegt",
+                        lambda data=data: self.service.create_customer(data),
+                        self.service.delete_customer,
+                        customer.id,
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -176,7 +196,16 @@ class CustomerPage(QWidget):
         dialog = CustomerDialog(customer, self)
         if dialog.exec() == CustomerDialog.DialogCode.Accepted:
             try:
-                self.service.update_customer(customer_id, dialog.customer_data())
+                before = data_from_model(CustomerData, customer)
+                after = dialog.customer_data()
+                self.service.update_customer(customer_id, after)
+                self.undo_manager.push_applied(
+                    CallbackCommand(
+                        f"Kunde {customer.customer_number} geändert",
+                        lambda: self.service.update_customer(customer_id, before),
+                        lambda: self.service.update_customer(customer_id, after),
+                    )
+                )
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -196,6 +225,13 @@ class CustomerPage(QWidget):
             return
         try:
             self.service.archive_customer(customer_id)
+            self.undo_manager.push_applied(
+                CallbackCommand(
+                    "Kunde archiviert",
+                    lambda: self.service.reactivate_customer(customer_id),
+                    lambda: self.service.archive_customer(customer_id),
+                )
+            )
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Archivieren fehlgeschlagen", str(error))
@@ -206,6 +242,13 @@ class CustomerPage(QWidget):
             return
         try:
             self.service.reactivate_customer(customer_id)
+            self.undo_manager.push_applied(
+                CallbackCommand(
+                    "Kunde reaktiviert",
+                    lambda: self.service.archive_customer(customer_id),
+                    lambda: self.service.reactivate_customer(customer_id),
+                )
+            )
             self.refresh()
         except Exception as error:
             QMessageBox.critical(self, "Reaktivieren fehlgeschlagen", str(error))

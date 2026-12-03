@@ -32,8 +32,7 @@ Der Pfad wird über Windows-API beziehungsweise Qt ermittelt und nicht fest codi
 
 - beim ersten erfolgreichen Programmstart eines Tages
 - vor einer Datenbankmigration
-- vor einer Wiederherstellung
-- beim kontrollierten Programmende, falls seit dem letzten Backup Änderungen vorliegen
+- unmittelbar vor einer Wiederherstellung als Rückfallsicherung
 
 ### Manuell
 
@@ -51,13 +50,10 @@ Ein Backup umfasst konsistent:
 
 ### Aufbewahrung
 
-Die erste Fassung verwendet ein konfigurierbares Schema, beispielsweise:
-
-- letzte 10 Sicherungen
-- je eine tägliche Sicherung der letzten 30 Tage
-- je eine monatliche Sicherung der letzten 12 Monate
-
-Die konkrete Aufbewahrung wird vor der Implementierung bestätigt.
+VermView bewahrt die letzten 30 täglichen automatischen Sicherungen auf. Ältere tägliche
+Automatiksicherungen werden nach einer erfolgreichen neuen Sicherung entfernt. Manuelle,
+extern gespeicherte und unmittelbar vor einer Migration erzeugte Sicherungen werden niemals
+automatisch gelöscht.
 
 ## Wiederherstellung
 
@@ -65,7 +61,7 @@ Die konkrete Aufbewahrung wird vor der Implementierung bestätigt.
 - Backup wird auf Vollständigkeit und Prüfsummen geprüft
 - Datenbankintegrität wird in einem temporären Arbeitsbereich geprüft
 - erst danach wird der aktive Stand ausgetauscht
-- Ergebnis wird im Audit- und Technikprotokoll dokumentiert
+- nach erfolgreichem Austausch wird die Anwendung kontrolliert beendet und neu gestartet
 
 ## Logs
 
