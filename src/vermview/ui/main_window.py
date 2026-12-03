@@ -30,6 +30,7 @@ from vermview.ui.dashboard_page import DashboardPage
 from vermview.ui.help_page import HelpPage
 from vermview.ui.invoice_page import InvoicePage
 from vermview.ui.reporting_page import ReportingPage
+from vermview.ui.settings_page import SettingsPage
 
 PAGES: tuple[tuple[str, str], ...] = (
     ("Dashboard", "Tagesüberblick und wichtige offene Punkte"),
@@ -40,6 +41,7 @@ PAGES: tuple[tuple[str, str], ...] = (
     ("Stammdaten", "Eigene Angaben für Angebote und Rechnungen"),
     ("Rechnungen", "Rechnungsübersicht und PDF-Ausgabe"),
     ("Auswertungen", "Auslastung und Kennzahlen"),
+    ("Einstellungen", "Darstellung und Kalendervorgaben"),
     ("Hilfe", "Arbeitsablauf und Bedienhinweise"),
     ("Verwaltung", "Datensicherung, Protokolle und Einstellungen"),
 )
@@ -97,6 +99,8 @@ class MainWindow(QMainWindow):
                 )
             elif title == "Auswertungen":
                 page = ReportingPage(self.session_factory)
+            elif title == "Einstellungen":
+                page = SettingsPage()
             elif title == "Hilfe":
                 page = HelpPage()
             elif title == "Verwaltung":
@@ -114,6 +118,16 @@ class MainWindow(QMainWindow):
             dashboard.invoices_requested.connect(
                 lambda: self._show_page(invoices_index)
             )
+        settings_page = next(
+            (self.pages.widget(index) for index in range(self.pages.count())
+             if isinstance(self.pages.widget(index), SettingsPage)),
+            None,
+        )
+        calendar_page = self.pages.widget(1)
+        if isinstance(settings_page, SettingsPage) and isinstance(
+            calendar_page, CalendarV2Page
+        ):
+            settings_page.preferences_changed.connect(calendar_page.apply_preferences)
 
         for index, button in enumerate(buttons):
             button.clicked.connect(lambda checked=False, page=index: self._show_page(page))

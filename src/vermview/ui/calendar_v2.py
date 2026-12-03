@@ -14,7 +14,6 @@ from PySide6.QtGui import (
     QPen,
 )
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QDateEdit,
@@ -40,7 +39,6 @@ from vermview.services.booking_undo import (
     UpdateBookingCommand,
 )
 from vermview.services.calendar_category_service import CalendarCategoryService
-from vermview.services.calendar_test_data_service import load_calendar_test_package
 from vermview.services.customer_service import CustomerService
 from vermview.services.german_holidays import nationwide_german_holidays
 from vermview.services.occupancy_service import CalendarData, OccupancyService
@@ -52,11 +50,14 @@ from vermview.services.undo_service import (
     data_from_model,
 )
 from vermview.ui.apartment_dialog import ApartmentDialog
+from vermview.ui.application_settings import (
+    ApplicationPreferences,
+    load_application_preferences,
+)
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
 from vermview.ui.calendar_category_dialog import CalendarCategoryDialog
 from vermview.ui.category_block_dialog import CategoryBlockDialog
 from vermview.ui.split_booking_dialog import SplitBookingDialog
-from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET
 
 DAY_WIDTH = 48
 LABEL_WIDTH = 235
@@ -718,6 +719,7 @@ class CalendarV2Page(QWidget):
         self._calendar_start = date(date.today().year, 1, 1)
         self._booking_dialog_open = False
         self._build_ui()
+        self.apply_preferences(load_application_preferences())
         self.undo_manager.state_changed.connect(self._undo_state_changed)
         self.undo_manager.failed.connect(
             lambda title, message: QMessageBox.warning(self, title, message)
@@ -736,10 +738,8 @@ class CalendarV2Page(QWidget):
         title_row.addStretch(1)
         self.categories_button = QPushButton("Kategorien …")
         self.new_entry_button = QPushButton("+ Kalendereintrag")
-        self.test_data_button = QPushButton("Testdaten laden")
         title_row.addWidget(self.new_entry_button)
         title_row.addWidget(self.categories_button)
-        title_row.addWidget(self.test_data_button)
         layout.addLayout(title_row)
         layout.addWidget(
             QLabel(
@@ -765,17 +765,14 @@ class CalendarV2Page(QWidget):
         self.period.addItem("2 Jahre", 730)
         self.period.setCurrentIndex(3)
         self.show_cancelled = QCheckBox("Stornierte anzeigen")
-        self.dark_mode = QCheckBox("Dark Mode")
-        self.dark_mode.setChecked(
-            QSettings().value("appearance/dark_mode", False, type=bool)
-        )
         self.undo_button = QPushButton("↶ Rückgängig")
         self.redo_button = QPushButton("↷ Wiederholen")
         navigation.addWidget(self.previous_week_button)
         navigation.addWidget(self.today_button)
         navigation.addWidget(self.next_week_button)
         navigation.addSpacing(8)
-        navigation.addWidget(QLabel("Springen zu:"))
+        self.jump_label = QLabel("Springen zu:")
+        navigation.addWidget(self.jump_label)
         navigation.addWidget(self.jump_date)
         navigation.addWidget(self.jump_button)
         navigation.addStretch(1)
@@ -785,7 +782,6 @@ class CalendarV2Page(QWidget):
         toolbar.addWidget(QLabel("Ansicht:"))
         toolbar.addWidget(self.period)
         toolbar.addWidget(self.show_cancelled)
-        toolbar.addWidget(self.dark_mode)
         toolbar.addStretch(1)
         toolbar.addWidget(self.undo_button)
         toolbar.addWidget(self.redo_button)
@@ -815,12 +811,10 @@ class CalendarV2Page(QWidget):
         self.jump_date.editingFinished.connect(self._jump_to_selected_date)
         self.period.currentIndexChanged.connect(self.refresh)
         self.show_cancelled.toggled.connect(self.refresh)
-        self.dark_mode.toggled.connect(self._set_dark_mode)
         self.undo_button.clicked.connect(self.undo_manager.undo)
         self.redo_button.clicked.connect(self.undo_manager.redo)
         self.categories_button.clicked.connect(self._open_categories)
         self.new_entry_button.clicked.connect(self._create_category_entry)
-        self.test_data_button.clicked.connect(self._load_test_data)
         self.canvas.booking_opened.connect(self._open_booking)
         self.canvas.apartment_opened.connect(self._open_apartment)
         self.canvas.range_selected.connect(self._create_booking)
@@ -857,6 +851,21 @@ class CalendarV2Page(QWidget):
             data,
             show_cancelled=self.show_cancelled.isChecked(),
         )
+
+    def apply_preferences(self, preferences: ApplicationPreferences) -> None:
+        extended = preferences.calendar_navigation == "extended"
+        self.jump_label.setVisible(extended)
+        self.jump_date.setVisible(extended)
+        self.jump_button.setVisible(extended)
+        period_index = self.period.findData(preferences.calendar_period_days)
+        if period_index >= 0 and self.period.currentIndex() != period_index:
+            self.period.blockSignals(True)
+            self.period.setCurrentIndex(period_index)
+            self.period.blockSignals(False)
+        self.show_cancelled.blockSignals(True)
+        self.show_cancelled.setChecked(preferences.show_cancelled)
+        self.show_cancelled.blockSignals(False)
+        self.refresh()
 
     def _go_today(self) -> None:
         self.jump_date.setDate(QDate.currentDate())
@@ -902,7 +911,7 @@ class CalendarV2Page(QWidget):
             QMessageBox.information(
                 self,
                 "Stammdaten fehlen",
-                "Bitte Stammdaten anlegen oder in einem leeren Projekt das Testdatenpaket laden.",
+                "Bitte zuerst mindestens eine Unterkunft und einen Kunden anlegen.",
             )
             return
         self._booking_dialog_open = True
@@ -1118,28 +1127,3 @@ class CalendarV2Page(QWidget):
             self.refresh()
         except Exception as error:
             QMessageBox.warning(self, "Kalendereintrag nicht angelegt", str(error))
-
-    def _set_dark_mode(self, enabled: bool) -> None:
-        QSettings().setValue("appearance/dark_mode", enabled)
-        application = QApplication.instance()
-        if application is not None:
-            application.setStyleSheet(DARK_STYLESHEET if enabled else APP_STYLESHEET)
-        self.canvas.update()
-
-    def _load_test_data(self) -> None:
-        answer = QMessageBox.question(
-            self,
-            "Testdaten laden",
-            "Das Paket enthält vier Apartments, drei Kunden und sechs typische Vorgänge. "
-            "Es kann nur in ein leeres Projekt geladen werden. Fortfahren?",
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        try:
-            count = load_calendar_test_package(self.session_factory)
-            QMessageBox.information(
-                self, "Testdaten geladen", f"{count} Kalender-Testfälle wurden angelegt."
-            )
-            self._go_today()
-        except Exception as error:
-            QMessageBox.warning(self, "Testdaten nicht geladen", str(error))

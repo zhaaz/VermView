@@ -7,12 +7,12 @@ from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication, QWidget
 from sqlalchemy import func, select
 
+from tests.calendar_test_data import load_calendar_test_package
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, make_session_factory, run_migrations
-from vermview.demo_data import create_demo_data
 from vermview.models import Apartment, Booking, CalendarCategory, Customer
 from vermview.services.block_service import BlockData, BlockService
 from vermview.services.booking_service import BookingData, BookingService
-from vermview.services.calendar_test_data_service import load_calendar_test_package
 from vermview.services.german_holidays import nationwide_german_holidays
 from vermview.services.occupancy_service import OccupancyService
 from vermview.ui.calendar_v2 import (

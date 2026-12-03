@@ -5,8 +5,8 @@ from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import QApplication
 from sqlalchemy import select
 
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, make_session_factory
-from vermview.demo_data import create_demo_data
 from vermview.models import Apartment, Customer
 from vermview.services.booking_service import BookingData, BookingService
 from vermview.services.booking_undo import (

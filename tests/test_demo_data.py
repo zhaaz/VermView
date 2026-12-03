@@ -1,8 +1,8 @@
 import pytest
 from sqlalchemy import func, select
 
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, make_session_factory
-from vermview.demo_data import create_demo_data
 from vermview.models import (
     Apartment,
     AuditEvent,

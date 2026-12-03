@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QApplication
 
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, make_session_factory, run_migrations
-from vermview.demo_data import create_demo_data
 from vermview.ui.main_window import PAGES, MainWindow
 
 

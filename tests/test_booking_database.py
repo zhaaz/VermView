@@ -8,8 +8,8 @@ from alembic.config import Config
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, make_session_factory, run_migrations
-from vermview.demo_data import create_demo_data
 from vermview.models import Apartment, ApartmentBlock, Booking, Customer
 from vermview.services.customer_service import CustomerService
 from vermview.services.number_sequence_service import next_number

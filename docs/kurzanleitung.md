@@ -25,9 +25,6 @@ Danach in dieser Reihenfolge vorgehen:
 3. Unter **Kunden** die ersten Kunden erfassen.
 4. Im **Kalender** einen Zeitraum aufziehen und Anfrage, Reservierung oder Buchung anlegen.
 
-Die Funktion **Testdaten laden** im Kalender darf nur in einem leeren Datenbestand verwendet
-werden und enthält ausschließlich erfundene Angaben.
-
 ## Kalender und Vorgänge
 
 - Einen freien Zeitraum mit gedrückter Maustaste aufziehen, um einen Vorgang anzulegen.

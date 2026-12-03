@@ -15,7 +15,9 @@ jobs:
           - os: windows-latest
             artifact: VermView-Windows
           - os: macos-latest
-            artifact: VermView-macOS
+            artifact: VermView-macOS-Apple-Silicon
+          - os: macos-15-intel
+            artifact: VermView-macOS-Intel
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -50,10 +52,13 @@ jobs:
       - name: Build macOS DMG
         if: runner.os == 'macOS'
         run: bash packaging/macos/create_dmg.sh 0.1.0
+      - name: Build test handout
+        run: python scripts/create_test_handout.py
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: |
             dist/installer/*.exe
             dist/*.dmg
+            output/pdf/*.pdf
           if-no-files-found: error

@@ -5,8 +5,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
 
+from tests.demo_data import create_demo_data
 from vermview.database import create_database_engine, run_migrations
-from vermview.demo_data import create_demo_data
 
 
 def test_capacity_migration_recovers_interrupted_batch_with_booking(tmp_path) -> None:

@@ -10,7 +10,6 @@ bleiben in `docs/roadmap.md` und im Änderungslog der `Projektübersicht.md` nac
 - [ ] neuen, vollständig leeren VermView-Datenordner anlegen
 - [ ] Erststart und automatische Datenbankmigration ohne vorhandene Daten prüfen
 - [x] neuen Kalender ohne Testdaten prüfen
-- [ ] Kalender-Testdatenpaket in einem zweiten leeren Projekt laden
 - [ ] Zeitraum aufziehen und neue Anfrage beziehungsweise Buchung speichern
 - [ ] direkte Buchung und Booking.com-Buchung farblich vergleichen
 - [ ] Vorgang horizontal und in ein anderes Apartment verschieben
