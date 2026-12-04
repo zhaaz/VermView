@@ -21,9 +21,8 @@ Für eine Wiederholung wird ein neuer Ordner verwendet, beispielsweise
 
 1. **Dashboard:** Anreisen, Abreisen, Belegung, offene Beträge und Sicherungsstand auf
    Plausibilität prüfen.
-2. **Einstellungen:** Dark Mode ein- und ausschalten. Kalendernavigation zunächst auf
-   „Einfach“, danach auf „Erweitert“ stellen und die Standardansicht verändern.
-3. **Kalender:** Heute-Sprung, Wochenwechsel und freie Datumswahl prüfen. Einen Vorgang
+2. **Einstellungen:** Dark Mode ausprobieren, eine Kalenderfarbe und die Standardansicht ändern.
+3. **Kalender:** Heute-Sprung und freie Datumswahl prüfen. Einen Vorgang
    verschieben, verlängern und mit `Strg+Z` zurücknehmen.
 4. **Vorgänge:** Angebot öffnen, als Reservierung und anschließend als Buchung speichern.
    Eine überfällige Reservierungsfrist im Dashboard kontrollieren.

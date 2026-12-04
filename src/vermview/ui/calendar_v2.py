@@ -12,17 +12,18 @@ from PySide6.QtGui import (
     QMouseEvent,
     QPainter,
     QPen,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDateEdit,
     QDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMenu,
     QMessageBox,
-    QPushButton,
     QScrollArea,
     QToolTip,
     QVBoxLayout,
@@ -53,8 +54,10 @@ from vermview.ui.apartment_dialog import ApartmentDialog
 from vermview.ui.application_settings import (
     ApplicationPreferences,
     load_application_preferences,
+    load_booking_colors,
 )
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
+from vermview.ui.buttons import action_button
 from vermview.ui.calendar_category_dialog import CalendarCategoryDialog
 from vermview.ui.category_block_dialog import CategoryBlockDialog
 from vermview.ui.split_booking_dialog import SplitBookingDialog
@@ -150,6 +153,7 @@ class CalendarCanvas(QWidget):
         self.days = 42
         self.data = CalendarData([], [], [])
         self.show_cancelled = False
+        self.booking_colors = load_booking_colors()
         self._booking_geometries: list[BookingGeometry] = []
         self._press_point: QPoint | None = None
         self._press_date: date | None = None
@@ -683,17 +687,18 @@ class CalendarCanvas(QWidget):
     def _is_dark() -> bool:
         return QSettings().value("appearance/dark_mode", False, type=bool)
 
-    @staticmethod
-    def _booking_color(booking: Booking) -> str:
+    def _booking_color(self, booking: Booking) -> str:
         if booking.status == "cancelled":
-            return "#FACC15"
-        if booking.status == "completed" or booking.departure_date < date.today():
-            return "#94A3B8"
-        if booking.status == "offer":
-            return "#F97316"
-        if booking.source == "booking_com":
-            return "#EC4899"
-        return "#2563EB"
+            key = "cancelled"
+        elif booking.status == "completed" or booking.departure_date < date.today():
+            key = "completed"
+        elif booking.status == "offer":
+            key = "offer"
+        elif booking.source == "booking_com":
+            key = "booking_com"
+        else:
+            key = "booked"
+        return self.booking_colors[key]
 
     @staticmethod
     def _contrast_color(color: QColor) -> QColor:
@@ -731,32 +736,19 @@ class CalendarV2Page(QWidget):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 20)
+        layout.setContentsMargins(36, 30, 36, 36)
         layout.setSpacing(10)
-        title_row = QHBoxLayout()
-        title_row.addWidget(QLabel("Kalender", objectName="PageTitle"))
-        title_row.addStretch(1)
-        self.categories_button = QPushButton("Kategorien …")
-        self.new_entry_button = QPushButton("+ Kalendereintrag")
-        title_row.addWidget(self.new_entry_button)
-        title_row.addWidget(self.categories_button)
-        layout.addLayout(title_row)
-        layout.addWidget(
-            QLabel(
-                "Zeitraum aufziehen · Balken verschieben oder an den Rändern ändern · "
-                "Doppelklick zum Bearbeiten · Rechtsklick zum Teilen",
-                objectName="PageSubtitle",
-            )
-        )
+        layout.addWidget(QLabel("Kalender", objectName="PageTitle"))
+        self.categories_button = action_button("Kategorien …", "medium")
+        self.new_entry_button = action_button("+ Kalendereintrag", "long")
 
         navigation = QHBoxLayout()
-        self.previous_week_button = QPushButton("← 1 Woche")
-        self.today_button = QPushButton("Heute")
-        self.next_week_button = QPushButton("1 Woche →")
+        self.today_button = action_button("Heute", "short")
         self.jump_date = QDateEdit(QDate.currentDate())
         self.jump_date.setCalendarPopup(True)
         self.jump_date.setDisplayFormat("dd.MM.yyyy")
-        self.jump_button = QPushButton("Datum anzeigen")
+        self.jump_date.setMinimumWidth(145)
+        self.jump_button = action_button("Datum anzeigen", "medium")
         self.period = QComboBox()
         self.period.addItem("4 Wochen", 28)
         self.period.addItem("6 Wochen", 42)
@@ -765,34 +757,34 @@ class CalendarV2Page(QWidget):
         self.period.addItem("2 Jahre", 730)
         self.period.setCurrentIndex(3)
         self.show_cancelled = QCheckBox("Stornierte anzeigen")
-        self.undo_button = QPushButton("↶ Rückgängig")
-        self.redo_button = QPushButton("↷ Wiederholen")
-        navigation.addWidget(self.previous_week_button)
+        self.undo_button = action_button("↶ Rückgängig", "medium")
+        self.redo_button = action_button("↷ Wiederholen", "medium")
         navigation.addWidget(self.today_button)
-        navigation.addWidget(self.next_week_button)
         navigation.addSpacing(8)
         self.jump_label = QLabel("Springen zu:")
         navigation.addWidget(self.jump_label)
         navigation.addWidget(self.jump_date)
         navigation.addWidget(self.jump_button)
+        navigation.addWidget(QLabel("Ansicht:"))
+        navigation.addWidget(self.period)
+        navigation.addWidget(self.show_cancelled)
         navigation.addStretch(1)
-        layout.addLayout(navigation)
-
-        toolbar = QHBoxLayout()
-        toolbar.addWidget(QLabel("Ansicht:"))
-        toolbar.addWidget(self.period)
-        toolbar.addWidget(self.show_cancelled)
-        toolbar.addStretch(1)
-        toolbar.addWidget(self.undo_button)
-        toolbar.addWidget(self.redo_button)
-        layout.addLayout(toolbar)
-
-        self.legend = QLabel(
-            "Anfrage · Orange   |   Buchung · Blau   |   Booking.com · Pink   |   "
-            "Ausgecheckt · Grau   |   Storniert · Gelb"
-        )
-        self.legend.setObjectName("MutedText")
-        layout.addWidget(self.legend)
+        self.tools_grid = QGridLayout()
+        self.filters = QWidget()
+        self.filters.setLayout(navigation)
+        navigation.setContentsMargins(0, 0, 0, 0)
+        self.actions = QWidget()
+        actions = QHBoxLayout(self.actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.addStretch(1)
+        actions.addWidget(self.new_entry_button)
+        actions.addWidget(self.categories_button)
+        actions.addWidget(self.undo_button)
+        actions.addWidget(self.redo_button)
+        self.tools_grid.setColumnStretch(0, 1)
+        self.tools_grid.addWidget(self.filters, 0, 0)
+        self.tools_grid.addWidget(self.actions, 1, 0)
+        layout.addLayout(self.tools_grid)
 
         self.canvas = CalendarCanvas()
         self.scroll = PannableScrollArea()
@@ -805,8 +797,6 @@ class CalendarV2Page(QWidget):
         layout.addWidget(self.scroll, 1)
 
         self.today_button.clicked.connect(self._go_today)
-        self.previous_week_button.clicked.connect(lambda: self._shift_period(-7))
-        self.next_week_button.clicked.connect(lambda: self._shift_period(7))
         self.jump_button.clicked.connect(self._jump_to_selected_date)
         self.jump_date.editingFinished.connect(self._jump_to_selected_date)
         self.period.currentIndexChanged.connect(self.refresh)
@@ -853,10 +843,8 @@ class CalendarV2Page(QWidget):
         )
 
     def apply_preferences(self, preferences: ApplicationPreferences) -> None:
-        extended = preferences.calendar_navigation == "extended"
-        self.jump_label.setVisible(extended)
-        self.jump_date.setVisible(extended)
-        self.jump_button.setVisible(extended)
+        self.canvas.booking_colors = load_booking_colors()
+        self.canvas.update()
         period_index = self.period.findData(preferences.calendar_period_days)
         if period_index >= 0 and self.period.currentIndex() != period_index:
             self.period.blockSignals(True)
@@ -867,14 +855,24 @@ class CalendarV2Page(QWidget):
         self.show_cancelled.blockSignals(False)
         self.refresh()
 
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        margins = self.layout().contentsMargins()
+        available = event.size().width() - margins.left() - margins.right()
+        required = (
+            self.filters.sizeHint().width()
+            + self.actions.sizeHint().width()
+            + self.tools_grid.horizontalSpacing()
+        )
+        position = (0, 1) if available >= required else (1, 0)
+        index = self.tools_grid.indexOf(self.actions)
+        if self.tools_grid.getItemPosition(index)[:2] != position:
+            self.tools_grid.removeWidget(self.actions)
+            self.tools_grid.addWidget(self.actions, *position)
+
     def _go_today(self) -> None:
         self.jump_date.setDate(QDate.currentDate())
         self._show_date(date.today())
-
-    def _shift_period(self, days: int) -> None:
-        self._calendar_start += timedelta(days=days)
-        self.refresh()
-        self.scroll.horizontalScrollBar().setValue(0)
 
     def _jump_to_selected_date(self) -> None:
         selected = self.jump_date.date()

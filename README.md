@@ -28,7 +28,7 @@ Der aktuelle Entwicklungsstand enthält:
 - Reaktivierung archivierter Stammdaten und geschütztes Löschen unbenutzter Einträge
 - technische, rotierende Logdatei
 - Schutz vor mehrfachem Programmstart
-- Kalender mit Wochensteuerung, Datumssprung, Zeitraumsauswahl, Drag-and-drop,
+- Kalender mit Heute-Sprung, Datumssprung, Zeitraumsauswahl, Drag-and-drop,
   Größenänderung, Teilen und `Strg+Z`
 - sitzungsweite Rückgängig-/Wiederholen-Historie über `Strg+Z` und `Strg+Y`
 - kompakter zweizeiliger Kalenderkopf für kleine Laptopbildschirme

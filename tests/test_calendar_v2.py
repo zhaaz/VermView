@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -179,7 +179,7 @@ def test_middle_mouse_drag_scrolls_calendar_horizontally() -> None:
     assert area.horizontalScrollBar().value() > 300
 
 
-def test_calendar_navigation_shifts_and_jumps_to_date(tmp_path) -> None:
+def test_calendar_navigation_jumps_to_date(tmp_path) -> None:
     database_path = tmp_path / "calendar-navigation" / "data" / "vermview.db"
     run_migrations(database_path)
     session_factory = make_session_factory(create_database_engine(database_path))
@@ -188,10 +188,6 @@ def test_calendar_navigation_shifts_and_jumps_to_date(tmp_path) -> None:
     page.resize(900, 500)
     page.show()
     app.processEvents()
-
-    original_start = page._calendar_start
-    page._shift_period(7)
-    assert page._calendar_start == original_start + timedelta(days=7)
 
     target = date(2032, 8, 17)
     page.jump_date.setDate(QDate(target.year, target.month, target.day))

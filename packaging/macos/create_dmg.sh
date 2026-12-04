@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version="${1:-0.1.0}"
+version="${1:-0.2.0}"
 app_path="dist/VermView.app"
 stage_path="build/macos-dmg"
 output_path="dist/VermView-${version}.dmg"

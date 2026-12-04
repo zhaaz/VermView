@@ -66,7 +66,7 @@ def build() -> Path:
         return [Paragraph(f"- {item}", body) for item in items]
 
     story = [
-        Paragraph("VermView 0.1.0 testen", title),
+        Paragraph("VermView 0.2.0 testen", title),
         Paragraph("Kurzanleitung für die macOS-Testfassung", subtitle),
     ]
     left = [Paragraph("Installation", heading)] + bullets(
@@ -108,7 +108,7 @@ def build() -> Path:
             [
                 "Start und Bedienung: Öffnen alle Seiten? Sind Texte, Felder und Dropdowns "
                 "vollständig sichtbar?",
-                "Einstellungen: Dark Mode, einfache/erweiterte Kalendernavigation und "
+                "Einstellungen: Dark Mode, Kalenderfarben und "
                 "Standardansicht ändern; VermView neu starten und Speicherung prüfen.",
                 "Stammdaten: Einen erfundenen Betrieb, Eigentümer, Objekt, Unterkunft und "
                 "Kunden anlegen.",

@@ -42,7 +42,10 @@ class HelpPage(QWidget):
                 "4. Kalender bedienen",
                 "Die farbige Unterkunftsspalte bleibt beim horizontalen Scrollen stehen. Über "
                 "Ansicht werden Zeiträume bis drei Jahre gewählt. Mit dem Sprungdatum lässt sich "
-                "direkt zu einem Tag oder Monat wechseln. Ein Doppelklick öffnet den Vorgang.",
+                "direkt zu einem Datum wechseln. Einen freien Zeitraum mit der Maus aufziehen, "
+                "um einen Vorgang anzulegen. Balken verschieben oder an den Rändern ziehen, "
+                "um den Zeitraum zu ändern. Doppelklick öffnet den Vorgang, Rechtsklick "
+                "bietet die Option zum Teilen.",
             ),
             (
                 "5. Rechnung ausstellen",

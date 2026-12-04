@@ -4,7 +4,7 @@ QWidget {
     font-family: "Segoe UI";
     font-size: 14px;
 }
-QMainWindow, QWidget#RootWidget {
+QMainWindow, QWidget#RootWidget, QDialog, QMessageBox, QTabWidget::pane {
     background: #F4F6FA;
 }
 QFrame#Sidebar {
@@ -23,11 +23,12 @@ QLabel#BrandCaption {
     padding: 0 12px 18px 12px;
 }
 QPushButton[nav="true"] {
+    font-size: 16px;
     background: transparent;
     color: #C7D0E0;
     border: none;
     border-radius: 8px;
-    padding: 11px 14px;
+    padding: 7px 6px;
     text-align: left;
     font-weight: 500;
 }
@@ -91,6 +92,11 @@ QLineEdit, QPlainTextEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
     border-radius: 7px;
     padding: 8px 10px;
     selection-background-color: #4F6BED;
+}
+QLineEdit, QComboBox, QDateEdit, QDateTimeEdit, QSpinBox, QDoubleSpinBox {
+    min-height: 18px;
+    padding-top: 4px;
+    padding-bottom: 4px;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus,
 QDateEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {

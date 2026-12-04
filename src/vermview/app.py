@@ -17,6 +17,8 @@ from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET
 def main() -> int:
     QLocale.setDefault(QLocale(QLocale.Language.German, QLocale.Country.Germany))
     application = QApplication(sys.argv)
+    if sys.platform == "darwin":
+        application.setStyle("Fusion")
     application.setApplicationName("VermView")
     application.setOrganizationName("VermView")
     application.setStyleSheet(

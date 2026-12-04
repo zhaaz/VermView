@@ -17,14 +17,13 @@ def test_settings_page_persists_preferences_and_emits_change(tmp_path) -> None:
     spy = QSignalSpy(page.preferences_changed)
 
     page.dark_mode.setChecked(True)
-    page.navigation.setCurrentIndex(page.navigation.findData("simple"))
     page.period.setCurrentIndex(page.period.findData(42))
     page.show_cancelled.setChecked(True)
-    page._save()
 
     preferences = load_application_preferences()
     assert preferences.dark_mode is True
-    assert preferences.calendar_navigation == "simple"
     assert preferences.calendar_period_days == 42
     assert preferences.show_cancelled is True
-    assert spy.count() == 1
+    assert spy.count() == 3
+    page.refresh()
+    assert spy.count() == 3

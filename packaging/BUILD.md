@@ -28,7 +28,7 @@ Nach dem PyInstaller-Build kann mit Inno Setup 6 ein deutschsprachiger Benutzer-
 erstellt werden:
 
 ```text
-ISCC.exe /DMyAppVersion=0.1.0 packaging\windows\vermview.iss
+ISCC.exe /DMyAppVersion=0.2.0 packaging\windows\vermview.iss
 ```
 
 Der Installer liegt anschließend unter `dist/installer`. Die Deinstallation entfernt das
@@ -40,7 +40,7 @@ Auf einem Mac wird nach dem PyInstaller-Build ein per Drag-and-drop installierba
 
 ```text
 chmod +x packaging/macos/create_dmg.sh
-packaging/macos/create_dmg.sh 0.1.0
+packaging/macos/create_dmg.sh 0.2.0
 ```
 
 Für eine öffentliche Weitergabe werden Signierung und Notarisierung über Umgebungsvariablen
@@ -49,7 +49,7 @@ aktiviert:
 ```text
 export APPLE_SIGN_IDENTITY="Developer ID Application: …"
 export APPLE_NOTARY_PROFILE="vermview-notary"
-packaging/macos/create_dmg.sh 0.1.0
+packaging/macos/create_dmg.sh 0.2.0
 ```
 
 Das Notarisierungsprofil wird zuvor einmalig mit Apples `xcrun notarytool store-credentials`

@@ -44,6 +44,7 @@ PAGES: tuple[tuple[str, str], ...] = (
     ("Einstellungen", "Darstellung und Kalendervorgaben"),
     ("Hilfe", "Arbeitsablauf und Bedienhinweise"),
     ("Verwaltung", "Datensicherung, Protokolle und Einstellungen"),
+    ("Über VermView", "Informationen zur Anwendung"),
 )
 
 
@@ -73,11 +74,12 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self) -> None:
         root = QWidget(objectName="RootWidget")
-        root_layout = QHBoxLayout(root)
+        root_layout = QVBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        sidebar, buttons = self._create_sidebar()
+        navigation, buttons = self._create_navigation()
+        self.navigation_buttons = buttons
         self.pages = QStackedWidget()
         for title, _subtitle in PAGES:
             if title == "Dashboard":
@@ -105,6 +107,16 @@ class MainWindow(QMainWindow):
                 page = HelpPage()
             elif title == "Verwaltung":
                 page = AdministrationPage(self.database_path, self.session_factory)
+            elif title == "Über VermView":
+                page = QWidget()
+                about_layout = QVBoxLayout(page)
+                about_layout.setContentsMargins(36, 30, 36, 36)
+                about_layout.addWidget(QLabel(title, objectName="PageTitle"))
+                about_layout.addWidget(QLabel(f"Version {__version__}"))
+                about_layout.addWidget(
+                    QLabel("Lokale Verwaltung für Unterkünfte, Buchungen und Rechnungen.")
+                )
+                about_layout.addStretch(1)
             else:  # pragma: no cover - PAGES and page construction must stay exhaustive.
                 raise RuntimeError(f"Keine Seite für Navigationseintrag definiert: {title}")
             self.pages.addWidget(page)
@@ -132,12 +144,13 @@ class MainWindow(QMainWindow):
         for index, button in enumerate(buttons):
             button.clicked.connect(lambda checked=False, page=index: self._show_page(page))
 
-        root_layout.addWidget(sidebar)
+        root_layout.addWidget(navigation)
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
         buttons[0].setChecked(True)
 
     def _show_page(self, index: int) -> None:
+        self.navigation_buttons[index].setChecked(True)
         self.pages.setCurrentIndex(index)
         page = self.pages.currentWidget()
         refresh = getattr(page, "refresh", None)
@@ -152,22 +165,18 @@ class MainWindow(QMainWindow):
         if callable(refresh):
             refresh()
 
-    def _create_sidebar(self) -> tuple[QFrame, list[QPushButton]]:
+    def _create_navigation(self) -> tuple[QFrame, list[QPushButton]]:
         sidebar = QFrame(objectName="Sidebar")
-        sidebar.setFixedWidth(230)
-        layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(16, 24, 16, 18)
-        layout.setSpacing(5)
-
-        brand = QLabel("VermView", objectName="Brand")
-        caption = QLabel("Boardinghouse Verwaltung", objectName="BrandCaption")
-        layout.addWidget(brand)
-        layout.addWidget(caption)
+        layout = QHBoxLayout(sidebar)
+        layout.setContentsMargins(8, 5, 8, 5)
+        layout.setSpacing(2)
 
         group = QButtonGroup(sidebar)
         group.setExclusive(True)
         buttons: list[QPushButton] = []
         for title, _subtitle in PAGES:
+            if title == "Über VermView":
+                layout.addStretch(1)
             button = QPushButton(title)
             button.setProperty("nav", True)
             button.setCheckable(True)
@@ -177,8 +186,4 @@ class MainWindow(QMainWindow):
             layout.addWidget(button)
             buttons.append(button)
 
-        layout.addStretch(1)
-        version = QLabel(f"Version {__version__}")
-        version.setStyleSheet("color: #77839B; padding: 8px 12px;")
-        layout.addWidget(version)
         return sidebar, buttons
