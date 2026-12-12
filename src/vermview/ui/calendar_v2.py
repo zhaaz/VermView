@@ -16,6 +16,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QCheckBox,
+    QColorDialog,
     QComboBox,
     QDateEdit,
     QDialog,
@@ -64,8 +65,8 @@ from vermview.ui.split_booking_dialog import SplitBookingDialog
 
 DAY_WIDTH = 48
 LABEL_WIDTH = 235
-MONTH_HEIGHT = 28
-DAY_HEADER_HEIGHT = 42
+MONTH_HEIGHT = 22
+DAY_HEADER_HEIGHT = 34
 HEADER_HEIGHT = MONTH_HEIGHT + DAY_HEADER_HEIGHT
 ROW_HEIGHT = 28
 BAR_HEIGHT = 20
@@ -154,6 +155,11 @@ class CalendarCanvas(QWidget):
         self.data = CalendarData([], [], [])
         self.show_cancelled = False
         self.booking_colors = load_booking_colors()
+        settings = QSettings()
+        settings.beginGroup("calendar/booking_overrides")
+        self.booking_overrides = {
+            key: str(settings.value(key)) for key in settings.childKeys()
+        }
         self._booking_geometries: list[BookingGeometry] = []
         self._press_point: QPoint | None = None
         self._press_date: date | None = None
@@ -288,7 +294,7 @@ class CalendarCanvas(QWidget):
                 )
             painter.setPen(QColor("#CBD5E1" if dark else "#475569"))
             painter.drawText(
-                QRect(x, MONTH_HEIGHT + 3, DAY_WIDTH, 17),
+                QRect(x, MONTH_HEIGHT, DAY_WIDTH, 16),
                 Qt.AlignmentFlag.AlignCenter,
                 WEEKDAY_NAMES[current.weekday()],
             )
@@ -296,7 +302,7 @@ class CalendarCanvas(QWidget):
             number_font.setBold(True)
             painter.setFont(number_font)
             painter.drawText(
-                QRect(x, MONTH_HEIGHT + 20, DAY_WIDTH, 19),
+                QRect(x, MONTH_HEIGHT + 16, DAY_WIDTH, 16),
                 Qt.AlignmentFlag.AlignCenter,
                 str(current.day),
             )
@@ -601,12 +607,28 @@ class CalendarCanvas(QWidget):
         split_action = QAction("An diesem Tag teilen …", menu)
         menu.addAction(open_action)
         menu.addAction(split_action)
+        color_action = menu.addAction("Farbe für diesen Vorgang ändern …")
+        reset_action = menu.addAction("Standardfarbe verwenden")
+        key = self._booking_color_key(geometry.booking)
+        reset_action.setEnabled(key in self.booking_overrides)
         chosen = menu.exec(event.globalPos())
         if chosen == open_action:
             self.booking_opened.emit(geometry.booking.id)
         elif chosen == split_action:
             suggested = self._date_at(event.pos().x())
             self.split_requested.emit(geometry.booking.id, suggested)
+        elif chosen == color_action:
+            color = QColorDialog.getColor(
+                QColor(self._booking_color(geometry.booking)), self, "Buchungsfarbe wählen"
+            )
+            if color.isValid():
+                self.booking_overrides[key] = color.name()
+                QSettings().setValue(f"calendar/booking_overrides/{key}", color.name())
+                self.update()
+        elif chosen == reset_action:
+            self.booking_overrides.pop(key, None)
+            QSettings().remove(f"calendar/booking_overrides/{key}")
+            self.update()
 
     def leaveEvent(self, event) -> None:  # noqa: ANN001, N802
         self.setCursor(Qt.CursorShape.ArrowCursor)
@@ -687,7 +709,14 @@ class CalendarCanvas(QWidget):
     def _is_dark() -> bool:
         return QSettings().value("appearance/dark_mode", False, type=bool)
 
+    @staticmethod
+    def _booking_color_key(booking: Booking) -> str:
+        return f"{booking.booking_number}_{booking.created_at.isoformat()}"
+
     def _booking_color(self, booking: Booking) -> str:
+        override = self.booking_overrides.get(self._booking_color_key(booking))
+        if override is not None and QColor(override).isValid():
+            return override
         if booking.status == "cancelled":
             key = "cancelled"
         elif booking.status == "completed" or booking.departure_date < date.today():
@@ -736,9 +765,8 @@ class CalendarV2Page(QWidget):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 30, 36, 36)
-        layout.setSpacing(10)
-        layout.addWidget(QLabel("Kalender", objectName="PageTitle"))
+        layout.setContentsMargins(20, 6, 20, 8)
+        layout.setSpacing(4)
         self.categories_button = action_button("Kategorien …", "medium")
         self.new_entry_button = action_button("+ Kalendereintrag", "long")
 
@@ -759,6 +787,7 @@ class CalendarV2Page(QWidget):
         self.show_cancelled = QCheckBox("Stornierte anzeigen")
         self.undo_button = action_button("↶ Rückgängig", "medium")
         self.redo_button = action_button("↷ Wiederholen", "medium")
+        navigation.addWidget(QLabel("Kalender", objectName="CardTitle"))
         navigation.addWidget(self.today_button)
         navigation.addSpacing(8)
         self.jump_label = QLabel("Springen zu:")
@@ -770,6 +799,7 @@ class CalendarV2Page(QWidget):
         navigation.addWidget(self.show_cancelled)
         navigation.addStretch(1)
         self.tools_grid = QGridLayout()
+        self.tools_grid.setVerticalSpacing(4)
         self.filters = QWidget()
         self.filters.setLayout(navigation)
         navigation.setContentsMargins(0, 0, 0, 0)

@@ -66,7 +66,7 @@ def build() -> Path:
         return [Paragraph(f"- {item}", body) for item in items]
 
     story = [
-        Paragraph("VermView 0.2.0 testen", title),
+        Paragraph("VermView 0.2.1 testen", title),
         Paragraph("Kurzanleitung für die macOS-Testfassung", subtitle),
     ]
     left = [Paragraph("Installation", heading)] + bullets(

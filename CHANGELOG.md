@@ -1,5 +1,11 @@
 # Versionshistorie
 
+## 0.2.1 – 12. Dezember 2026
+
+- Flacherer Kalenderkopf für mehr sichtbare Unterkünfte.
+- Einzelne Buchungen können per Rechtsklick eine eigene Kalenderfarbe erhalten.
+  Diese Farben werden lokal gespeichert. Die Standardfarbe lässt sich jederzeit wiederherstellen.
+
 ## 0.2.0 – 4. Dezember 2026
 
 - Obere Navigation mit beschrifteten Reitern und eigener Seite „Über VermView“.
