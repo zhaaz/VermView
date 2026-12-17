@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QSignalBlocker, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -122,32 +122,33 @@ class DocumentEditorDialog(QDialog):
 
     def _add_row(self, item: DocumentLineItem | None = None) -> None:
         row = self.table.rowCount()
-        self.table.insertRow(row)
-        self.table.setItem(row, 0, QTableWidgetItem(item.description if item else ""))
-        quantity = QDoubleSpinBox()
-        quantity.setDecimals(2)
-        quantity.setRange(0.01, 999999.00)
-        quantity.setMinimumWidth(115)
-        quantity.setValue(float(item.quantity if item else Decimal("1.00")))
-        quantity.valueChanged.connect(self._update_total)
-        self.table.setCellWidget(row, 1, quantity)
-        self.table.setItem(row, 2, QTableWidgetItem(item.unit if item else "Stk."))
-        unit_gross = QDoubleSpinBox()
-        unit_gross.setDecimals(2)
-        unit_gross.setRange(0.00, 99999999.99)
-        unit_gross.setSuffix(" €")
-        unit_gross.setMinimumWidth(160)
-        unit_gross.setValue(float(item.unit_gross if item else Decimal("0.00")))
-        unit_gross.valueChanged.connect(self._update_total)
-        self.table.setCellWidget(row, 3, unit_gross)
-        tax = QComboBox()
-        tax.setEditable(True)
-        tax.setMinimumWidth(120)
-        tax.addItems(("0,00 %", "7,00 %", "19,00 %"))
-        rate = item.tax_rate if item else Decimal("7.00")
-        tax.setCurrentText(f"{rate:.2f} %".replace(".", ","))
-        tax.currentTextChanged.connect(self._update_total)
-        self.table.setCellWidget(row, 4, tax)
+        with QSignalBlocker(self.table):
+            self.table.insertRow(row)
+            self.table.setItem(row, 0, QTableWidgetItem(item.description if item else ""))
+            quantity = QDoubleSpinBox()
+            quantity.setDecimals(2)
+            quantity.setRange(0.01, 999999.00)
+            quantity.setMinimumWidth(115)
+            quantity.setValue(float(item.quantity if item else Decimal("1.00")))
+            quantity.valueChanged.connect(self._update_total)
+            self.table.setCellWidget(row, 1, quantity)
+            self.table.setItem(row, 2, QTableWidgetItem(item.unit if item else "Stk."))
+            unit_gross = QDoubleSpinBox()
+            unit_gross.setDecimals(2)
+            unit_gross.setRange(0.00, 99999999.99)
+            unit_gross.setSuffix(" €")
+            unit_gross.setMinimumWidth(160)
+            unit_gross.setValue(float(item.unit_gross if item else Decimal("0.00")))
+            unit_gross.valueChanged.connect(self._update_total)
+            self.table.setCellWidget(row, 3, unit_gross)
+            tax = QComboBox()
+            tax.setEditable(True)
+            tax.setMinimumWidth(120)
+            tax.addItems(("0,00 %", "7,00 %", "19,00 %"))
+            rate = item.tax_rate if item else Decimal("7.00")
+            tax.setCurrentText(f"{rate:.2f} %".replace(".", ","))
+            tax.currentTextChanged.connect(self._update_total)
+            self.table.setCellWidget(row, 4, tax)
         self._update_total()
 
     def _remove_selected_row(self) -> None:

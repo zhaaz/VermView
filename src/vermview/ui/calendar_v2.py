@@ -389,14 +389,14 @@ class CalendarCanvas(QWidget):
             row = row_by_apartment.get(booking.apartment_id)
             if row is None:
                 continue
-            start = max(booking.arrival_date, self.start_date)
-            end = min(booking.departure_date, visible_end)
-            if end <= start:
+            if booking.departure_date < self.start_date or booking.arrival_date >= visible_end:
                 continue
-            x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + 3
-            width = max(12, (end - start).days * DAY_WIDTH - 6)
-            y = HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) // 2
-            rect = QRect(x, y, width, BAR_HEIGHT)
+            rect = self._period_rect(
+                booking.apartment_id, booking.arrival_date, booking.departure_date
+            )
+            if rect is None:
+                continue
+            rect = rect.intersected(QRect(LABEL_WIDTH, 0, self.days * DAY_WIDTH, self.height()))
             color = QColor(self._booking_color(booking))
             painter.setPen(QPen(color.darker(115), 1))
             painter.setBrush(color)
@@ -471,7 +471,7 @@ class CalendarCanvas(QWidget):
         )
         if row is None:
             return None
-        x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + 3
+        x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + DAY_WIDTH // 2 + 3
         width = max(12, (end - start).days * DAY_WIDTH - 6)
         y = HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) // 2
         return QRect(x, y, width, BAR_HEIGHT)
@@ -530,7 +530,7 @@ class CalendarCanvas(QWidget):
                 )
             elif self._drag_mode == "resize_end":
                 self._drag_departure = max(
-                    current_date + timedelta(days=1),
+                    current_date,
                     booking.arrival_date + timedelta(days=1),
                 )
             self.update()
@@ -969,6 +969,7 @@ class CalendarV2Page(QWidget):
                         f"Vorgang {booking.booking_number} angelegt",
                     )
                 )
+                dialog.invoice_after_save(booking.id)
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Vorgang nicht angelegt", str(error))
@@ -1008,6 +1009,7 @@ class CalendarV2Page(QWidget):
                         f"Vorgang {booking.booking_number} geändert",
                     )
                 )
+                dialog.invoice_after_save(booking.id)
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))

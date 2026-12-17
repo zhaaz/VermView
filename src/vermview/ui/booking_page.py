@@ -225,6 +225,7 @@ class BookingPage(QWidget):
                         f"Vorgang {booking.booking_number} angelegt",
                     )
                 )
+                dialog.invoice_after_save(booking.id)
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
@@ -259,6 +260,7 @@ class BookingPage(QWidget):
                         f"Vorgang {booking.booking_number} geändert",
                     )
                 )
+                dialog.invoice_after_save(booking.id)
                 self.refresh()
             except Exception as error:
                 QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))

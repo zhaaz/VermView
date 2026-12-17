@@ -120,7 +120,10 @@ def test_test_package_only_loads_into_empty_project_and_v2_page_starts(tmp_path)
     app.processEvents()
     assert page.canvas.start_date == date(date.today().year, 1, 1)
     expected_scroll = (date.today() - page.canvas.start_date).days * DAY_WIDTH
-    assert page.scroll.horizontalScrollBar().value() == expected_scroll
+    # Near year-end Qt clamps the target to the last full viewport.
+    bar = page.scroll.horizontalScrollBar()
+    assert bar.value() == min(expected_scroll, bar.maximum())
+    assert bar.value() <= expected_scroll < bar.value() + bar.pageStep()
 
 
 def test_nationwide_holidays_include_movable_and_fixed_days() -> None:

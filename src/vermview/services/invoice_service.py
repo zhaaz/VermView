@@ -87,6 +87,9 @@ class InvoiceService:
             if offer is not None:
                 return items_from_snapshot(offer.line_items_snapshot), offer.id
             quantity = Decimal(booking.billable_nights)
+            unit = "Nächte"
+            if not quantity or (booking.total_gross * 100) % quantity:
+                quantity, unit = Decimal(1), "Pauschale"
             return (
                 [
                     DocumentLineItem(
@@ -94,7 +97,7 @@ class InvoiceService:
                             f"Unterkunft {booking.apartment.code} - {booking.apartment.name}"
                         ),
                         quantity=quantity,
-                        unit="Nächte",
+                        unit=unit,
                         unit_gross=booking.total_gross / quantity,
                         tax_rate=tax_rate,
                     )

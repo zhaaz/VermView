@@ -203,7 +203,21 @@ class BookingDialog(QDialog):
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("Interne Notizen zum Vorgang")
         self.notes.setMaximumHeight(70)
+        self.price_mode = QComboBox()
+        self.price_mode.addItems(["Pauschal", "Pro Nacht"])
+        self.nightly = QDoubleSpinBox()
+        self.nightly.setRange(0, self.total_gross.maximum())
+        self.nightly.setSuffix(" €")
+        self.nightly.hide()
+        price_row = QHBoxLayout()
+        price_row.addWidget(self.price_mode)
+        price_row.addWidget(self.nightly)
+        commercial_form.addRow("Preis brutto", price_row)
         commercial_form.addRow("Gesamtpreis brutto*", self.total_gross)
+        self.price_mode.currentIndexChanged.connect(self._switch_price)
+        self.nightly.valueChanged.connect(self._reprice)
+        self.arrival_date.dateChanged.connect(self._reprice)
+        self.departure_date.dateChanged.connect(self._reprice)
         commercial_form.addRow("Notizen", self.notes)
         detail_columns.addWidget(commercial, 1)
         details_layout.addLayout(detail_columns)
@@ -229,6 +243,12 @@ class BookingDialog(QDialog):
                 self.delete_button.setEnabled(False)
         if self.is_invoiced:
             self.save_button.setEnabled(False)
+        self.invoice_requested = False
+        if not self.is_invoiced:
+            self.quick_invoice = buttons.addButton(
+                "Rechnung erstellen", QDialogButtonBox.ButtonRole.ActionRole
+            )
+            self.quick_invoice.clicked.connect(self._request_invoice)
         buttons.accepted.connect(self._validate_and_accept)
         buttons.rejected.connect(self.reject)
         self.customer.currentIndexChanged.connect(self._update_customer_details)
@@ -241,6 +261,58 @@ class BookingDialog(QDialog):
         self._update_customer_details()
         self._update_reservation_deadline()
 
+    def _request_invoice(self) -> None:
+        status = self.status.currentData()
+        if status == "cancelled":
+            QMessageBox.information(self, "Storno", "Stornierte Vorgänge sind nicht abrechenbar.")
+            return
+        if status in ("offer", "reserved"):
+            if QMessageBox.question(
+                self, "Buchung bestätigen",
+                "Als verbindliche Buchung speichern und die Rechnung vorbereiten?",
+            ) != QMessageBox.StandardButton.Yes:
+                return
+            self._select(self.status, "booked")
+        elif self.booking and self.booking_data() == BookingService.data_from_booking(self.booking):
+            self._create_invoice()
+            return
+        elif QMessageBox.question(
+            self, "Speichern", "Buchung speichern und die Rechnung vorbereiten?"
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.invoice_requested = True
+        self._validate_and_accept()
+        if self.result() != QDialog.DialogCode.Accepted:
+            self.invoice_requested = False
+
+    def invoice_after_save(self, booking_id: int) -> None:
+        if not self.invoice_requested:
+            return
+        editor = DocumentEditorDialog(
+            kind="Rechnung", booking_id=booking_id, service=self.invoice_service,
+            preview_dir=self.invoice_service.preview_dir, parent=self.parentWidget(),
+        )
+        if editor.exec() == QDialog.DialogCode.Accepted:
+            QMessageBox.information(
+                self.parentWidget(), "Rechnung erstellt",
+                f"Die Rechnung {editor.created_document.invoice_number} wurde als PDF gespeichert.",
+            )
+
+    def _nights(self):
+        return max(1, self.arrival_date.date().daysTo(self.departure_date.date()))
+
+    def _switch_price(self):
+        active = self.price_mode.currentIndex() == 1
+        self.nightly.setVisible(active)
+        self.total_gross.setReadOnly(active)
+        if active:
+            self.nightly.setValue(self.total_gross.value() / self._nights())
+            self._reprice()
+
+    def _reprice(self):
+        if self.price_mode.currentIndex():
+            self.total_gross.setValue(self.nightly.value() * self._nights())
+
     def _lock_booking_fields(self) -> None:
         for field in (
             self.status,
@@ -251,6 +323,8 @@ class BookingDialog(QDialog):
             self.departure_date,
             self.guest_name,
             self.guest_count,
+            self.price_mode,
+            self.nightly,
             self.total_gross,
             self.notes,
             self.reservation_deadline_enabled,
@@ -449,6 +523,8 @@ class BookingDialog(QDialog):
             self._refresh_documents()
             self.protection_label.setVisible(True)
             self._lock_booking_fields()
+            if hasattr(self, "quick_invoice"):
+                self.quick_invoice.hide()
             self.save_button.setEnabled(False)
             self.delete_button.setEnabled(False)
             QMessageBox.information(
