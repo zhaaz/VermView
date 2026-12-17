@@ -28,7 +28,12 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run tests
-        run: python -m pytest
+        run: |
+          set -o pipefail
+          python -m pytest --tb=short 2>&1 | tee "$RUNNER_TEMP/results.txt" || {
+            tail -35 "$RUNNER_TEMP/results.txt" | while IFS= read -r line; do printf "::error::%s\n" "$line"; done
+            exit 1
+          }
         env:
           QT_QPA_PLATFORM: offscreen
       - name: Run Ruff
