@@ -23,7 +23,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
       - run: python -m PyInstaller --clean --noconfirm packaging/vermview.spec
       - run: |
-          lipo -verify_arch arm64 dist/VermView.app/Contents/MacOS/VermView
+          lipo -archs dist/VermView.app/Contents/MacOS/VermView | grep -w arm64
           python scripts/smoke_frozen.py dist/VermView.app/Contents/MacOS/VermView
           bash packaging/macos/create_dmg.sh 0.2.3
           hdiutil verify dist/VermView-0.2.3.dmg
