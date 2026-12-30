@@ -10,15 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
-from vermview.models import Apartment, AuditEvent, Booking, Customer, Invoice, Offer
+from vermview.models import Apartment, AuditEvent, Booking, Customer, Offer
+from vermview.models.invoice import invoice_bookings
 from vermview.services.availability_service import ensure_booking_available
 from vermview.services.number_sequence_service import next_number
 
 CREATABLE_STATUSES = ("offer", "reserved", "booked")
 STATUS_TRANSITIONS = {
     "offer": ("offer", "reserved", "booked", "cancelled"),
-    "reserved": ("reserved", "booked", "cancelled"),
-    "booked": ("booked", "completed", "cancelled"),
+    "reserved": ("offer", "reserved", "booked", "cancelled"),
+    "booked": ("offer", "booked", "completed", "cancelled"),
     "completed": ("completed",),
     "cancelled": ("cancelled", "offer", "reserved", "booked"),
 }
@@ -63,7 +64,7 @@ class BookingService:
     def has_invoice(self, booking_id: int) -> bool:
         with self._session_factory() as session:
             return (
-                session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id))
+                session.scalar(select(invoice_bookings.c.invoice_id).where(invoice_bookings.c.booking_id == booking_id))
                 is not None
             )
 
@@ -228,6 +229,8 @@ class BookingService:
             booking = session.get(Booking, booking_id)
             if booking is None:
                 raise LookupError("Der Vorgang wurde nicht gefunden.")
+            if booking.booking_number.startswith("LG-R-"):
+                raise ValueError("Bereits in Lodgit abgerechnet. Teilen nicht erlaubt.")
             self._ensure_not_invoiced(session, booking_id)
             if session.scalar(select(Offer.id).where(Offer.booking_id == booking_id)) is not None:
                 raise ValueError(
@@ -396,7 +399,7 @@ class BookingService:
 
     @staticmethod
     def _ensure_not_invoiced(session: Session, booking_id: int) -> None:
-        if session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id)) is not None:
+        if session.scalar(select(invoice_bookings.c.invoice_id).where(invoice_bookings.c.booking_id == booking_id)) is not None:
             raise ValueError(
                 "Für diesen Vorgang wurde bereits eine Rechnung ausgestellt. "
                 "Er ist deshalb gegen Änderungen geschützt."

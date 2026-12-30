@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QToolTip,
     QVBoxLayout,
@@ -57,19 +59,21 @@ from vermview.ui.application_settings import (
     load_application_preferences,
     load_booking_colors,
 )
+from vermview.services.invoice_service import InvoiceService
+from vermview.ui.document_editor_dialog import DocumentEditorDialog
 from vermview.ui.booking_dialog import DELETED_RESULT, BookingDialog
 from vermview.ui.buttons import action_button
 from vermview.ui.calendar_category_dialog import CalendarCategoryDialog
 from vermview.ui.category_block_dialog import CategoryBlockDialog
 from vermview.ui.split_booking_dialog import SplitBookingDialog
 
-DAY_WIDTH = 48
+DAY_WIDTH = 30
 LABEL_WIDTH = 235
 MONTH_HEIGHT = 22
 DAY_HEADER_HEIGHT = 34
 HEADER_HEIGHT = MONTH_HEIGHT + DAY_HEADER_HEIGHT
-ROW_HEIGHT = 28
-BAR_HEIGHT = 20
+ROW_HEIGHT = 21
+BAR_HEIGHT = ROW_HEIGHT - 1
 WEEKDAY_NAMES = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 MONTH_NAMES = (
     "",
@@ -143,6 +147,9 @@ class PannableScrollArea(QScrollArea):
 
 class CalendarCanvas(QWidget):
     booking_opened = Signal(int)
+    selection_changed = Signal(int)
+    group_requested = Signal()
+    copy_requested = Signal(int)
     apartment_opened = Signal(int)
     range_selected = Signal(int, object, object)
     booking_rescheduled = Signal(int, int, object, object)
@@ -153,6 +160,13 @@ class CalendarCanvas(QWidget):
         self.start_date = date.today()
         self.days = 42
         self.data = CalendarData([], [], [])
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.copy_action = QAction("Buchung kopieren", self)
+        self.copy_action.setShortcut("Ctrl+D")
+        self.copy_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.addAction(self.copy_action)
+        self.copy_action.triggered.connect(self._copy_selected)
+        self._select_booking(None)
         self.show_cancelled = False
         self.booking_colors = load_booking_colors()
         settings = QSettings()
@@ -188,6 +202,7 @@ class CalendarCanvas(QWidget):
         self.start_date = start_date
         self.days = days
         self.data = data
+        self._select_booking(None)
         self.show_cancelled = show_cancelled
         self._update_size()
         self.update()
@@ -200,11 +215,20 @@ class CalendarCanvas(QWidget):
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001, N802
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        font = painter.font()
+        font.setPixelSize(13)
+        painter.setFont(font)
         self._booking_geometries.clear()
         self._paint_background(painter)
         self._paint_header(painter)
         self._paint_rows(painter)
+        # Row backgrounds cover the header grid. Restore the day boundaries below.
+        dark = self._is_dark()
+        for index in range(self.days):
+            x = LABEL_WIDTH + index * DAY_WIDTH
+            first = (self.start_date + timedelta(days=index)).day == 1
+            color = "#64748B" if first else ("#475569" if dark else "#CBD5E1")
+            painter.fillRect(x - 1, HEADER_HEIGHT, 1, self.height() - HEADER_HEIGHT, QColor(color))
         self._paint_blocks(painter)
         self._paint_bookings(painter)
         self._paint_preview(painter)
@@ -242,7 +266,7 @@ class CalendarCanvas(QWidget):
                 Qt.AlignmentFlag.AlignVCenter,
                 f"{apartment.code} – {apartment.name}  ·  max. {apartment.max_guests}",
             )
-            painter.setPen(QColor("#334155" if dark else "#E2E8F0"))
+            painter.setPen(QColor("#475569" if dark else "#CBD5E1"))
             painter.drawLine(x, y + ROW_HEIGHT - 1, x + LABEL_WIDTH, y + ROW_HEIGHT - 1)
         painter.setPen(QPen(QColor("#64748B"), 2))
         painter.drawLine(x + LABEL_WIDTH - 1, 0, x + LABEL_WIDTH - 1, self.height())
@@ -309,7 +333,7 @@ class CalendarCanvas(QWidget):
             number_font.setBold(False)
             painter.setFont(number_font)
             painter.setPen(QColor("#475569" if dark else "#CBD5E1"))
-            painter.drawLine(x, MONTH_HEIGHT, x, self.height())
+            painter.drawLine(x - 1, MONTH_HEIGHT, x - 1, HEADER_HEIGHT - 1)
         painter.setPen(QColor("#94A3B8"))
         painter.drawLine(0, HEADER_HEIGHT - 1, self.width(), HEADER_HEIGHT - 1)
         painter.drawLine(LABEL_WIDTH - 1, 0, LABEL_WIDTH - 1, self.height())
@@ -377,7 +401,7 @@ class CalendarCanvas(QWidget):
                 Qt.AlignmentFlag.AlignVCenter,
                 f"{apartment.code} – {apartment.name}  ·  max. {apartment.max_guests}",
             )
-            painter.setPen(QColor("#334155" if dark else "#E2E8F0"))
+            painter.setPen(QColor("#475569" if dark else "#CBD5E1"))
             painter.drawLine(0, y + ROW_HEIGHT - 1, self.width(), y + ROW_HEIGHT - 1)
 
     def _paint_bookings(self, painter: QPainter) -> None:
@@ -400,17 +424,29 @@ class CalendarCanvas(QWidget):
             color = QColor(self._booking_color(booking))
             painter.setPen(QPen(color.darker(115), 1))
             painter.setBrush(color)
-            painter.drawRoundedRect(rect, 7, 7)
+            painter.drawRect(rect.adjusted(0, 0, -1, -1))
             painter.setPen(self._contrast_color(color))
             guest = booking.guest_name or booking.customer.last_name
             if not guest:
                 guest = booking.customer.company_name or booking.customer.display_name
             text = f"{guest} · {booking.guest_count} Pers."
+            area = rect.adjusted(3, 0, -2, 0)
+            metrics = painter.fontMetrics()
+            if metrics.horizontalAdvance(text) > area.width():
+                text = metrics.elidedText(guest, Qt.TextElideMode.ElideRight, area.width())
+                if text in ("", "…"):
+                    text = guest[:1]
             painter.drawText(
-                rect.adjusted(9, 0, -8, 0),
+                area,
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 text,
             )
+            if booking.id in self.selected_ids:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor('#101828'), 1))
+                painter.drawRect(rect.adjusted(0, 0, -1, -1))
+                painter.setPen(QPen(QColor('#FFFFFF'), 2))
+                painter.drawRect(rect.adjusted(2, 2, -2, -2))
             self._booking_geometries.append(BookingGeometry(rect, booking))
 
     def _paint_blocks(self, painter: QPainter) -> None:
@@ -424,8 +460,8 @@ class CalendarCanvas(QWidget):
             end = min(block.end_date + timedelta(days=1), visible_end)
             if end <= start:
                 continue
-            x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + 3
-            width = max(12, (end - start).days * DAY_WIDTH - 6)
+            x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH
+            width = max(12, (end - start).days * DAY_WIDTH - 1)
             y = HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) // 2
             rect = QRect(x, y, width, BAR_HEIGHT)
             if block.category is not None:
@@ -435,10 +471,10 @@ class CalendarCanvas(QWidget):
                 color, label = BLOCK_STYLE.get(block.reason, BLOCK_STYLE["other"])
             painter.setPen(QPen(QColor(color).darker(120), 1, Qt.PenStyle.DashLine))
             painter.setBrush(QColor(color))
-            painter.drawRoundedRect(rect, 6, 6)
+            painter.drawRect(rect.adjusted(0, 0, -1, -1))
             painter.setPen(self._contrast_color(QColor(color)))
             painter.drawText(
-                rect.adjusted(8, 0, -5, 0),
+                rect.adjusted(3, 0, -2, 0),
                 Qt.AlignmentFlag.AlignVCenter,
                 label,
             )
@@ -450,7 +486,7 @@ class CalendarCanvas(QWidget):
             if rect is not None:
                 painter.setBrush(QColor(37, 99, 235, 70))
                 painter.setPen(QPen(QColor("#1D4ED8"), 2, Qt.PenStyle.DashLine))
-                painter.drawRoundedRect(rect, 7, 7)
+                painter.drawRect(rect.adjusted(0, 0, -1, -1))
         elif self._selection_start is not None and self._selection_end is not None:
             start = min(self._selection_start, self._selection_end)
             end = max(self._selection_start, self._selection_end) + timedelta(days=1)
@@ -471,18 +507,47 @@ class CalendarCanvas(QWidget):
         )
         if row is None:
             return None
-        x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + DAY_WIDTH // 2 + 3
-        width = max(12, (end - start).days * DAY_WIDTH - 6)
+        x = LABEL_WIDTH + (start - self.start_date).days * DAY_WIDTH + DAY_WIDTH // 2
+        width = max(12, (end - start).days * DAY_WIDTH - 1)
         y = HEADER_HEIGHT + row * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) // 2
         return QRect(x, y, width, BAR_HEIGHT)
+
+    def _select_booking(self, booking_id: int | None, toggle=False) -> None:
+        if not toggle:
+            self.selected_ids: list[int] = []
+        if booking_id is not None:
+            if booking_id in self.selected_ids:
+                self.selected_ids.remove(booking_id)
+            else:
+                self.selected_ids.append(booking_id)
+        self.copy_action.setEnabled(len(self.selected_ids) == 1)
+        self.selection_changed.emit(len(self.selected_ids))
+        self.update()
+
+    def _copy_selected(self) -> None:
+        if len(self.selected_ids) == 1:
+            self.copy_requested.emit(self.selected_ids[0])
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self._select_booking(None)
+            return
+        super().keyPressEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         point = event.position().toPoint()
+        self.setFocus()
         self._press_point = point
         self._press_date = self._date_at(point.x())
         geometry = self._booking_at(point)
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._clear_interaction()
+            if geometry:
+                self._select_booking(geometry.booking.id, toggle=True)
+            return
+        self._select_booking(geometry.booking.id if geometry else None)
         if geometry is not None:
             self._drag_booking = geometry.booking
             self._drag_apartment_id = geometry.booking.apartment_id
@@ -605,7 +670,17 @@ class CalendarCanvas(QWidget):
         menu = QMenu(self)
         open_action = QAction("Vorgang öffnen", menu)
         split_action = QAction("An diesem Tag teilen …", menu)
+        if geometry.booking.id not in self.selected_ids:
+            self._select_booking(geometry.booking.id)
+        if len(self.selected_ids) > 1:
+            group = menu.addAction(f"Sammelrechnung erstellen ({len(self.selected_ids)})")
+            if menu.exec(event.globalPos()) == group:
+                self.group_requested.emit()
+            return
         menu.addAction(open_action)
+        copy_action = menu.addAction("Buchung kopieren")
+        copy_action.setShortcut(self.copy_action.shortcut())
+        copy_action.setShortcutVisibleInContextMenu(True)
         menu.addAction(split_action)
         color_action = menu.addAction("Farbe für diesen Vorgang ändern …")
         reset_action = menu.addAction("Standardfarbe verwenden")
@@ -614,6 +689,8 @@ class CalendarCanvas(QWidget):
         chosen = menu.exec(event.globalPos())
         if chosen == open_action:
             self.booking_opened.emit(geometry.booking.id)
+        elif chosen == copy_action:
+            self._copy_selected()
         elif chosen == split_action:
             suggested = self._date_at(event.pos().x())
             self.split_requested.emit(geometry.booking.id, suggested)
@@ -807,6 +884,10 @@ class CalendarV2Page(QWidget):
         actions = QHBoxLayout(self.actions)
         actions.setContentsMargins(0, 0, 0, 0)
         actions.addStretch(1)
+        self.group_button = QPushButton("Sammelrechnung (0)")
+        self.group_button.setEnabled(False)
+        self.group_button.setToolTip("Mit Umschalt + Klick weitere Buchungen auswählen")
+        actions.addWidget(self.group_button)
         actions.addWidget(self.new_entry_button)
         actions.addWidget(self.categories_button)
         actions.addWidget(self.undo_button)
@@ -817,6 +898,9 @@ class CalendarV2Page(QWidget):
         layout.addLayout(self.tools_grid)
 
         self.canvas = CalendarCanvas()
+        self.canvas.selection_changed.connect(self._selection_changed)
+        self.canvas.group_requested.connect(self._group_invoice)
+        self.group_button.clicked.connect(self._group_invoice)
         self.scroll = PannableScrollArea()
         self.scroll.setWidget(self.canvas)
         self.scroll.setWidgetResizable(False)
@@ -836,6 +920,7 @@ class CalendarV2Page(QWidget):
         self.categories_button.clicked.connect(self._open_categories)
         self.new_entry_button.clicked.connect(self._create_category_entry)
         self.canvas.booking_opened.connect(self._open_booking)
+        self.canvas.copy_requested.connect(self._copy_booking)
         self.canvas.apartment_opened.connect(self._open_apartment)
         self.canvas.range_selected.connect(self._create_booking)
         self.canvas.booking_rescheduled.connect(self._reschedule_booking)
@@ -930,16 +1015,51 @@ class CalendarV2Page(QWidget):
         target_left = LABEL_WIDTH + day_index * DAY_WIDTH
         self.scroll.horizontalScrollBar().setValue(target_left - LABEL_WIDTH)
 
-    def _create_booking(self, apartment_id: int, arrival: date, departure: date) -> None:
+    def _selection_changed(self, count: int) -> None:
+        self.group_button.setText(f"Sammelrechnung ({count})")
+        self.group_button.setEnabled(count >= 2)
+
+    def _group_invoice(self) -> None:
+        ids = tuple(self.canvas.selected_ids)
+        if len(ids) < 2:
+            return
+        root = Path(self.session_factory.kw["bind"].url.database).parent.parent
+        service = InvoiceService(self.session_factory, root / "documents" / "invoices")
+        try:
+            service.default_line_items(ids)
+        except (ValueError, LookupError) as error:
+            QMessageBox.warning(self, "Sammelrechnung", str(error))
+            return
+        dialog = DocumentEditorDialog(
+            kind="Sammelrechnung", booking_id=ids, service=service,
+            preview_dir=service.preview_dir, parent=self,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+            QMessageBox.information(
+                self, "Sammelrechnung",
+                f"{dialog.created_document.invoice_number} für {len(ids)} Buchungen gespeichert.",
+            )
+
+    def _copy_booking(self, booking_id: int) -> None:
+        original = self.booking_service.get_booking(booking_id)
+        if original is not None:
+            self._create_booking(
+                original.apartment_id, original.arrival_date, original.departure_date, original
+            )
+
+    def _create_booking(
+        self, apartment_id: int, arrival: date, departure: date, original: Booking | None = None
+    ) -> None:
         if self._booking_dialog_open:
             return
         apartments = self.apartment_service.list_apartments()
         customers = self.customer_service.list_customers()
-        if not apartments or not customers:
+        if not apartments:
             QMessageBox.information(
                 self,
                 "Stammdaten fehlen",
-                "Bitte zuerst mindestens eine Unterkunft und einen Kunden anlegen.",
+                "Bitte zuerst mindestens eine Unterkunft anlegen.",
             )
             return
         self._booking_dialog_open = True
@@ -953,6 +1073,8 @@ class CalendarV2Page(QWidget):
                 initial_arrival_date=arrival,
                 initial_departure_date=departure,
             )
+            if original is not None:
+                dialog.prefill_copy(original)
             result = dialog.exec()
         finally:
             self._booking_dialog_open = False

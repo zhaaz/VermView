@@ -200,3 +200,70 @@ def test_calendar_navigation_jumps_to_date(tmp_path) -> None:
     assert page.scroll.horizontalScrollBar().value() == (
         target - page.canvas.start_date
     ).days * DAY_WIDTH
+
+
+def test_calendar_copy_shortcut(tmp_path, monkeypatch):
+    from vermview.ui.booking_dialog import BookingDialog
+
+    app = QApplication.instance() or QApplication([])
+    create_demo_data(tmp_path)
+    factory = make_session_factory(create_database_engine(tmp_path / "data" / "vermview.db"))
+    page = CalendarV2Page(factory)
+    with factory() as session:
+        apartments = list(session.scalars(select(Apartment).order_by(Apartment.id)))
+        customer_id = session.scalar(select(Customer.id).order_by(Customer.id))
+    service = BookingService(factory)
+    booking = service.create_booking(
+        BookingData(
+            apartment_id=apartments[0].id,
+            customer_id=customer_id,
+            status="booked",
+            source="booking_com",
+            arrival_date=date(2030, 2, 1),
+            departure_date=date(2030, 2, 11),
+            total_gross=Decimal("1000.00"),
+            guest_name=None,
+            guest_count=2,
+            notes="Old invoice",
+        )
+    )
+
+    source = service.get_booking(booking.id)
+    seen = []
+
+    def inspect_copy(dialog):
+        assert dialog.booking is None
+        assert dialog.customer.currentData() == source.customer_id
+        assert dialog.apartment.currentData() == source.apartment_id
+        assert dialog.arrival_date.date().toPython() == source.arrival_date
+        assert dialog.total_gross.value() == float(source.total_gross)
+        assert not dialog.notes.toPlainText()
+        seen.append(True)
+        return BookingDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(BookingDialog, "exec", inspect_copy)
+    page.show()
+    app.processEvents()
+    canvas = page.canvas
+    data = OccupancyService(factory).calendar_data(
+        start_date=source.arrival_date, end_date=source.departure_date
+    )
+    canvas.set_calendar(source.arrival_date, 14, data, show_cancelled=True)
+    canvas.grab()
+    point = canvas._booking_geometries[0].rect.center()
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=point)
+    QTest.keyClick(canvas, Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier)
+    assert seen == [True]
+    page.close()
+    from vermview.ui.booking_page import BookingPage
+
+    listing = BookingPage(factory)
+    listing.refresh()
+    listing.show()
+    listing.table.setCurrentCell(0, 0)
+    listing.table.setFocus()
+    app.processEvents()
+    QTest.keyClick(listing.table, Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier)
+    assert seen == [True, True]
+    assert len(service.list_bookings()) == 1
+    listing.close()

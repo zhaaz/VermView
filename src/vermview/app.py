@@ -11,7 +11,7 @@ from vermview.logging_config import configure_logging
 from vermview.paths import resolve_app_paths
 from vermview.services.startup_backup import prepare_database_with_backups
 from vermview.ui.main_window import MainWindow
-from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET
+from vermview.ui.styles import apply_theme
 
 
 def main() -> int:
@@ -21,10 +21,7 @@ def main() -> int:
         application.setStyle("Fusion")
     application.setApplicationName("VermView")
     application.setOrganizationName("VermView")
-    application.setStyleSheet(
-        DARK_STYLESHEET if QSettings().value("appearance/dark_mode", False, type=bool)
-        else APP_STYLESHEET
-    )
+    apply_theme(application, QSettings().value("appearance/dark_mode", False, type=bool))
 
     paths = resolve_app_paths()
     instance_lock: QLockFile | None = None

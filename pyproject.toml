@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vermview"
-version = "0.2.2"
+version = "0.2.3"
 description = "Lokale Boardinghouse-Verwaltung für Windows und macOS"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
@@ -38,4 +38,5 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
 

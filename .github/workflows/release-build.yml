@@ -1,63 +1,35 @@
-name: Release builds
-
+name: VermView Apple Silicon
 on:
-  workflow_dispatch:
   push:
-    branches: [build/mac-desktop-022]
-    tags:
-      - "v*"
-
+    branches: [build/mac-silicon-023]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            artifact: VermView-macOS-Apple-Silicon
-          - os: macos-15-intel
-            artifact: VermView-macOS-Intel
-    runs-on: ${{ matrix.os }}
-
+  silicon:
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: pip
-      - name: Install dependencies
-        run: python -m pip install -e ".[dev]"
-      - name: Run tests
-        run: python -m pytest
+      - run: test "$(uname -m)" = arm64
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
         env:
           QT_QPA_PLATFORM: offscreen
-      - name: Run Ruff
-        run: python -m ruff check src tests scripts
-      - name: Build application
-        run: python -m PyInstaller --clean --noconfirm packaging/vermview.spec
-      - name: Smoke-test Windows application
-        if: runner.os == 'Windows'
-        run: python scripts/smoke_frozen.py dist/VermView/VermView.exe
-      - name: Build Windows installer
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "Inno Setup fehlt auf dem Runner." }
-          & $iscc packaging\windows\vermview.iss
-      - name: Smoke-test macOS application
-        if: runner.os == 'macOS'
-        run: python scripts/smoke_frozen.py dist/VermView.app/Contents/MacOS/VermView
-      - name: Build macOS DMG
-        if: runner.os == 'macOS'
-        run: bash packaging/macos/create_dmg.sh 0.2.2
-      - name: Build test handout
-        run: python scripts/create_test_handout.py
+      - run: python -m PyInstaller --clean --noconfirm packaging/vermview.spec
+      - run: |
+          lipo -verify_arch arm64 dist/VermView.app/Contents/MacOS/VermView
+          python scripts/smoke_frozen.py dist/VermView.app/Contents/MacOS/VermView
+          bash packaging/macos/create_dmg.sh 0.2.3
+          hdiutil verify dist/VermView-0.2.3.dmg
+          shasum -a 256 dist/VermView-0.2.3.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: |
-            dist/installer/*.exe
-            dist/*.dmg
-            output/pdf/*.pdf
+          name: VermView-macOS-Apple-Silicon-0.2.3
+          path: dist/VermView-0.2.3.dmg
           if-no-files-found: error

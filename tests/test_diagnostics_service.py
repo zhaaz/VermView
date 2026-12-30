@@ -30,7 +30,7 @@ def test_diagnostic_report_contains_technical_data_without_paths_or_contents(tmp
     report = json.loads(raw_report)
 
     assert result.database_status == "ok"
-    assert report["storage"]["database"]["schema_version"] == "20261202_10"
+    assert report["storage"]["database"]["schema_version"] == "20261230_11"
     assert report["storage"]["documents"]["file_count"] == 1
     assert "private-user-name" not in raw_report
     assert "invoice-with-customer-name" not in raw_report

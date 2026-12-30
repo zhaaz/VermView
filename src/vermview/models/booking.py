@@ -65,5 +65,5 @@ class Booking(TimestampMixin, Base):
 
     apartment: Mapped[Apartment] = relationship(back_populates="bookings")
     customer: Mapped[Customer] = relationship(back_populates="bookings")
-    invoice: Mapped[Invoice | None] = relationship(back_populates="booking", uselist=False)
+    invoice: Mapped[Invoice | None] = relationship(secondary="invoice_bookings", viewonly=True, uselist=False)
     offers: Mapped[list[Offer]] = relationship(back_populates="booking")

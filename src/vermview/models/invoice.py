@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import Table, Column, Integer, Date, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vermview.models.base import Base, utc_now
@@ -13,6 +13,13 @@ if TYPE_CHECKING:
     from vermview.models.booking import Booking
     from vermview.models.invoice_cancellation import InvoiceCancellation
     from vermview.models.offer import Offer
+
+
+invoice_bookings = Table(
+    "invoice_bookings", Base.metadata,
+    Column("booking_id", Integer, ForeignKey("bookings.id"), primary_key=True),
+    Column("invoice_id", Integer, ForeignKey("invoices.id"), nullable=False),
+)
 
 
 class Invoice(Base):
@@ -43,7 +50,10 @@ class Invoice(Base):
     payment_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
-    booking: Mapped[Booking] = relationship(back_populates="invoice")
+    booking: Mapped[Booking] = relationship()
+    bookings: Mapped[list[Booking]] = relationship(
+        secondary=invoice_bookings, order_by="Booking.id", viewonly=True
+    )
     source_offer: Mapped[Offer | None] = relationship()
     cancellation: Mapped[InvoiceCancellation | None] = relationship(
         back_populates="invoice", uselist=False

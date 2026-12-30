@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, QUrl
+from PySide6.QtCore import QSignalBlocker, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -31,7 +31,7 @@ class DocumentEditorDialog(QDialog):
         self,
         *,
         kind: str,
-        booking_id: int,
+        booking_id: int | tuple[int, ...],
         service: OfferService | InvoiceService,
         preview_dir: Path,
         parent: QWidget | None = None,
@@ -125,6 +125,10 @@ class DocumentEditorDialog(QDialog):
         with QSignalBlocker(self.table):
             self.table.insertRow(row)
             self.table.setItem(row, 0, QTableWidgetItem(item.description if item else ""))
+            if isinstance(self.booking_id, tuple) and row < len(self.booking_id):
+                cell = self.table.item(row, 0)
+                cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                cell.setToolTip(cell.text())
             quantity = QDoubleSpinBox()
             quantity.setDecimals(2)
             quantity.setRange(0.01, 999999.00)
@@ -153,6 +157,9 @@ class DocumentEditorDialog(QDialog):
 
     def _remove_selected_row(self) -> None:
         row = self.table.currentRow()
+        if isinstance(self.booking_id, tuple) and 0 <= row < len(self.booking_id):
+            QMessageBox.information(self, "Sammelrechnung", "Apartmentpositionen bleiben erhalten.")
+            return
         if row >= 0:
             self.table.removeRow(row)
             self._update_total()

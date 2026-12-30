@@ -6,8 +6,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from PySide6.QtCore import QDate, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QScrollArea,
     QCheckBox,
     QComboBox,
     QDateEdit,
@@ -35,6 +36,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from vermview.models import Apartment, Booking, Customer
 from vermview.services.booking_service import (
     CREATABLE_STATUSES,
+    STATUS_TRANSITIONS,
     BookingData,
     BookingService,
 )
@@ -42,7 +44,9 @@ from vermview.services.customer_service import CustomerService
 from vermview.services.document_integrity import DocumentIntegrityError, verify_document
 from vermview.services.invoice_service import InvoiceService
 from vermview.services.offer_service import OfferService
+from vermview.ui.application_settings import BOOKING_COLORS, load_booking_colors
 from vermview.ui.customer_dialog import CustomerDialog
+from vermview.ui.search_combo import SearchCombo
 from vermview.ui.date_input import DateInput
 from vermview.ui.document_editor_dialog import DocumentEditorDialog
 
@@ -54,13 +58,6 @@ STATUS_OPTIONS = (
     ("Storniert", "cancelled"),
 )
 STATUS_LABELS = dict((value, label) for label, value in STATUS_OPTIONS)
-UI_STATUS_TRANSITIONS = {
-    "offer": ("offer", "booked"),
-    "reserved": ("reserved", "booked", "cancelled"),
-    "booked": ("booked", "completed", "cancelled"),
-    "completed": ("completed",),
-    "cancelled": ("cancelled", "booked"),
-}
 DELETED_RESULT = 2
 
 
@@ -89,7 +86,7 @@ class BookingDialog(QDialog):
         self.is_invoiced = booking is not None and self.booking_service.has_invoice(booking.id)
         self.setWindowTitle("Vorgang bearbeiten" if booking else "Vorgang anlegen")
         self.setMinimumSize(760, 560)
-        self.resize(984, 620)
+        self.resize(1040, min(820, self.screen().availableGeometry().height() - 70))
         self._build_ui(apartments, customers)
         if booking is not None:
             self._load_booking(booking)
@@ -123,25 +120,33 @@ class BookingDialog(QDialog):
         details_layout = QVBoxLayout(details_tab)
         details_layout.setContentsMargins(4, 10, 4, 4)
         details_layout.setSpacing(12)
-        self.tabs.addTab(details_tab, "Vorgang")
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(details_tab)
+        self.tabs.addTab(scroll, "Vorgang")
 
         assignment = QGroupBox("Vorgang und Zuordnung")
         assignment_form = QFormLayout(assignment)
-        self.status = QComboBox()
-        allowed_statuses = (
-            UI_STATUS_TRANSITIONS.get(self.booking.status, (self.booking.status,))
-            if self.booking is not None
-            else CREATABLE_STATUSES
-        )
-        if self.booking is None or self.booking.status != "reserved":
-            allowed_statuses = tuple(
-                value for value in allowed_statuses if value != "reserved"
-            )
-        for value in allowed_statuses:
-            self.status.addItem(STATUS_LABELS[value], value)
-        self.source = QComboBox()
-        self.source.addItem("Direkt", "direct")
-        self.source.addItem("Booking.com", "booking_com")
+        self.status = SearchCombo()
+        allowed = STATUS_TRANSITIONS[self.booking.status] if self.booking else CREATABLE_STATUSES
+        colors = load_booking_colors()
+
+        def swatch(key):
+            square = QPixmap(16, 16)
+            square.fill(QColor(colors[key]))
+            return QIcon(square)
+
+        if self.booking and self.booking.status == "reserved":
+            self.status.addItem(swatch("booked"), STATUS_LABELS["reserved"], "reserved")
+        for key, (label, _) in BOOKING_COLORS.items():
+            status = "booked" if key == "booking_com" else key
+            if status in allowed:
+                self.status.addItem(swatch(key), label, key)
+        self.source = SearchCombo()
+        self.source.addItem(swatch("booked"), "Direkt", "direct")
+        self.source.addItem(swatch("booking_com"), "Booking.com", "booking_com")
+        self.status.currentIndexChanged.connect(self._sync_source)
+        self.source.currentIndexChanged.connect(self._sync_category)
         self.reservation_deadline_enabled = QCheckBox("Frist setzen")
         self.reservation_deadline = QDateEdit(QDate.currentDate().addDays(3))
         self.reservation_deadline.setCalendarPopup(True)
@@ -150,17 +155,25 @@ class BookingDialog(QDialog):
         deadline_row.addWidget(self.reservation_deadline_enabled)
         deadline_row.addWidget(self.reservation_deadline)
         deadline_row.addStretch(1)
-        self.apartment = QComboBox()
+        self.apartment = SearchCombo()
         for item in apartments:
             self.apartment.addItem(f"{item.code} – {item.name}", item.id)
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         for item in customers:
             self.customer.addItem(f"{item.customer_number} – {item.display_name}", item.id)
         assignment_form.addRow("Status*", self.status)
         assignment_form.addRow("Buchungsquelle*", self.source)
         assignment_form.addRow("Reservierungsfrist (Altbestand)", deadline_row)
         assignment_form.addRow("Unterkunft*", self.apartment)
-        assignment_form.addRow("Kunde*", self.customer)
+        customer_row = QHBoxLayout()
+        customer_row.setSpacing(8)
+        self.new_customer_button = QPushButton("+ Neuer Kunde")
+        self.new_customer_button.setAutoDefault(False)
+        self.new_customer_button.clicked.connect(self._create_customer)
+        customer_row.addWidget(self.customer, 1)
+        customer_row.addWidget(self.new_customer_button)
+        assignment_form.addRow("Kunde*", customer_row)
+        assignment_form.setRowVisible(2, self.booking is not None and self.booking.status == "reserved")
         details_layout.addWidget(assignment)
 
         customer_group = QGroupBox("Kundendaten")
@@ -203,7 +216,7 @@ class BookingDialog(QDialog):
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("Interne Notizen zum Vorgang")
         self.notes.setMaximumHeight(70)
-        self.price_mode = QComboBox()
+        self.price_mode = SearchCombo()
         self.price_mode.addItems(["Pauschal", "Pro Nacht"])
         self.nightly = QDoubleSpinBox()
         self.nightly.setRange(0, self.total_gross.maximum())
@@ -220,6 +233,14 @@ class BookingDialog(QDialog):
         self.departure_date.dateChanged.connect(self._reprice)
         commercial_form.addRow("Notizen", self.notes)
         detail_columns.addWidget(commercial, 1)
+        for form in (assignment_form, stay_form, commercial_form):
+            form.setVerticalSpacing(10)
+            form.setHorizontalSpacing(14)
+            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+            form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        for field in details_tab.findChildren(QComboBox):
+            field.setMinimumHeight(max(32, field.sizeHint().height()))
+        self.notes.setMinimumHeight(60)
         details_layout.addLayout(detail_columns)
         details_layout.addStretch(1)
 
@@ -261,6 +282,18 @@ class BookingDialog(QDialog):
         self._update_customer_details()
         self._update_reservation_deadline()
 
+    def _sync_source(self) -> None:
+        category = self.status.currentData()
+        if category in ("booked", "booking_com"):
+            self._select(self.source, "booking_com" if category == "booking_com" else "direct")
+
+    def _sync_category(self) -> None:
+        if self.status.currentData() in ("booked", "booking_com"):
+            self._select(self.status, self._confirmed_category())
+
+    def _confirmed_category(self) -> str:
+        return "booking_com" if self.source.currentData() == "booking_com" else "booked"
+
     def _request_invoice(self) -> None:
         status = self.status.currentData()
         if status == "cancelled":
@@ -272,7 +305,7 @@ class BookingDialog(QDialog):
                 "Als verbindliche Buchung speichern und die Rechnung vorbereiten?",
             ) != QMessageBox.StandardButton.Yes:
                 return
-            self._select(self.status, "booked")
+            self._select(self.status, self._confirmed_category())
         elif self.booking and self.booking_data() == BookingService.data_from_booking(self.booking):
             self._create_invoice()
             return
@@ -319,6 +352,7 @@ class BookingDialog(QDialog):
             self.source,
             self.apartment,
             self.customer,
+            self.new_customer_button,
             self.arrival_date,
             self.departure_date,
             self.guest_name,
@@ -641,6 +675,18 @@ class BookingDialog(QDialog):
             for column, value in enumerate(values):
                 self.history_table.setItem(row, column, QTableWidgetItem(value))
 
+    def prefill_copy(self, original: Booking) -> None:
+        self.setWindowTitle("Buchung kopieren")
+        self.findChild(QLabel, "DialogTitle").setText(
+            f"Kopie von {original.booking_number} – neuer Vorgang"
+        )
+        self._load_booking(original)
+        self._select(self.status, self._confirmed_category() if original.status == "booked" else "offer")
+        self.customer.setCurrentIndex(self.customer.findData(original.customer_id))
+        self.apartment.setCurrentIndex(self.apartment.findData(original.apartment_id))
+        self.reservation_deadline_enabled.setChecked(False)
+        self.notes.clear()
+
     def _load_booking(self, booking: Booking) -> None:
         self._select(self.status, booking.status)
         self._select(self.source, booking.source)
@@ -747,6 +793,20 @@ class BookingDialog(QDialog):
             and not self.is_invoiced
         )
 
+    def _create_customer(self) -> None:
+        dialog = CustomerDialog(parent=self)
+        if dialog.exec() != CustomerDialog.DialogCode.Accepted:
+            return
+        try:
+            customer = self.customer_service.create_customer(dialog.customer_data())
+        except Exception as error:
+            QMessageBox.critical(self, "Speichern fehlgeschlagen", str(error))
+            return
+        self.customers = [*self.customers, customer]
+        self.customer.addItem(f"{customer.customer_number} – {customer.display_name}", customer.id)
+        self.customer.setCurrentIndex(self.customer.count() - 1)
+        self._update_customer_details()
+
     def _open_customer(self) -> None:
         customer = self._selected_customer()
         if customer is None:
@@ -809,7 +869,7 @@ class BookingDialog(QDialog):
         return BookingData(
             apartment_id=self.apartment.currentData(),
             customer_id=self.customer.currentData(),
-            status=self.status.currentData(),
+            status="booked" if self.status.currentData() == "booking_com" else self.status.currentData(),
             arrival_date=self.arrival_date.date().toPython(),
             departure_date=self.departure_date.date().toPython(),
             total_gross=Decimal(str(self.total_gross.value())).quantize(Decimal("0.01")),

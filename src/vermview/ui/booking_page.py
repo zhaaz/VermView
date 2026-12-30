@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import TypeVar
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QMenu
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -116,7 +118,15 @@ class BookingPage(QWidget):
         layout.addWidget(self.empty_label)
 
         self.search.textChanged.connect(self._apply_filter)
-        self.new_button.clicked.connect(self._create_booking)
+        self.new_button.clicked.connect(lambda: self._create_booking())
+        self.copy_action = QAction("Buchung kopieren", self.table)
+        self.copy_action.setShortcut("Ctrl+D")
+        self.copy_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.copy_action.setShortcutVisibleInContextMenu(True)
+        self.copy_action.triggered.connect(self._copy_booking)
+        self.table.addAction(self.copy_action)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._copy_menu)
         self.edit_button.clicked.connect(self._edit_booking)
         self.delete_button.clicked.connect(self._delete_booking)
         self.table.itemDoubleClicked.connect(lambda _item: self._edit_booking())
@@ -197,21 +207,39 @@ class BookingPage(QWidget):
     def _update_actions(self) -> None:
         selected = self._selected_id() is not None
         self.edit_button.setEnabled(selected)
+        self.copy_action.setEnabled(selected)
         self.delete_button.setEnabled(selected)
 
     def _active_assignments(self) -> tuple[list[Apartment], list[Customer]]:
         return self.apartment_service.list_apartments(), self.customer_service.list_customers()
 
-    def _create_booking(self) -> None:
+    def _copy_menu(self, point) -> None:
+        row = self.table.rowAt(point.y())
+        if row >= 0:
+            self.table.setCurrentCell(row, 0)
+            menu = QMenu(self.table)
+            menu.addAction(self.copy_action)
+            menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def _copy_booking(self) -> None:
+        booking_id = self._selected_id()
+        if booking_id is not None:
+            original = self.service.get_booking(booking_id)
+            if original is not None:
+                self._create_booking(original)
+
+    def _create_booking(self, original: Booking | None = None) -> None:
         apartments, customers = self._active_assignments()
-        if not apartments or not customers:
+        if not apartments:
             QMessageBox.information(
                 self,
                 "Stammdaten fehlen",
-                "Bitte zuerst mindestens eine aktive Unterkunft und einen aktiven Kunden anlegen.",
+                "Bitte zuerst mindestens eine aktive Unterkunft anlegen.",
             )
             return
         dialog = BookingDialog(self.session_factory, apartments, customers, parent=self)
+        if original is not None:
+            dialog.prefill_copy(original)
         if dialog.exec() == BookingDialog.DialogCode.Accepted:
             try:
                 data = dialog.booking_data()

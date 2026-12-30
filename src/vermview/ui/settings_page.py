@@ -24,7 +24,7 @@ from vermview.ui.application_settings import (
     save_booking_colors,
 )
 from vermview.ui.buttons import action_button
-from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET
+from vermview.ui.styles import APP_STYLESHEET, DARK_STYLESHEET, apply_theme
 
 
 class SettingsPage(QWidget):
@@ -117,7 +117,7 @@ class SettingsPage(QWidget):
         application = QApplication.instance()
         stylesheet = DARK_STYLESHEET if preferences.dark_mode else APP_STYLESHEET
         if application is not None and application.styleSheet() != stylesheet:
-            application.setStyleSheet(stylesheet)
+            apply_theme(application, preferences.dark_mode)
         self.preferences_changed.emit(preferences)
 
     def _choose_color(self, key: str) -> None:

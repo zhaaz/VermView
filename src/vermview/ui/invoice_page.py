@@ -119,10 +119,10 @@ class InvoicePage(QWidget):
                     "paid": "Bezahlt",
                 }.get(invoice.payment_status, invoice.payment_status),
                 invoice.issued_at.strftime("%d.%m.%Y"),
-                booking.booking_number,
+                ", ".join(b.booking_number for b in invoice.bookings),
                 f"{invoice.service_start:%d.%m.%Y} – {invoice.service_end:%d.%m.%Y}",
                 booking.customer.display_name,
-                f"{booking.apartment.code} – {booking.apartment.name}",
+                ", ".join(f"{b.apartment.code} – {b.apartment.name}" for b in invoice.bookings),
                 f"{invoice.gross_amount:.2f} €".replace(".", ","),
             )
             for column, value in enumerate(values):
@@ -151,10 +151,9 @@ class InvoicePage(QWidget):
                 (
                     invoice.invoice_number,
                     payment_labels.get(invoice.payment_status, invoice.payment_status),
-                    booking.booking_number,
+                    ", ".join(b.booking_number for b in invoice.bookings),
                     booking.customer.display_name,
-                    booking.apartment.code,
-                    booking.apartment.name,
+                    " ".join(f"{b.apartment.code} {b.apartment.name}" for b in invoice.bookings),
                 )
             ).casefold()
             hidden = bool(needle and needle not in haystack)

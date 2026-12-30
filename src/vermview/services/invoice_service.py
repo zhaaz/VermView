@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from vermview import __version__
+from vermview.models.invoice import invoice_bookings
 from vermview.models import (
     AuditEvent,
     Booking,
@@ -46,6 +47,7 @@ class InvoiceService:
                 session.scalars(
                     select(Invoice)
                     .options(
+                        selectinload(Invoice.bookings).selectinload(Booking.apartment),
                         selectinload(Invoice.booking).selectinload(Booking.customer),
                         selectinload(Invoice.booking).selectinload(Booking.apartment),
                         selectinload(Invoice.cancellation),
@@ -59,7 +61,7 @@ class InvoiceService:
             return session.scalar(
                 select(Invoice)
                 .options(selectinload(Invoice.cancellation))
-                .where(Invoice.booking_id == booking_id)
+                .join(invoice_bookings).where(invoice_bookings.c.booking_id == booking_id)
             )
 
     def list_eligible_bookings(self) -> list[Booking]:
@@ -68,16 +70,56 @@ class InvoiceService:
                 session.scalars(
                     select(Booking)
                     .options(selectinload(Booking.customer), selectinload(Booking.apartment))
-                    .outerjoin(Invoice, Invoice.booking_id == Booking.id)
-                    .where(Booking.status.in_(("booked", "completed")), Invoice.id.is_(None))
+                    .outerjoin(invoice_bookings, invoice_bookings.c.booking_id == Booking.id)
+                    .where(
+                        Booking.status.in_(("booked", "completed")),
+                        invoice_bookings.c.invoice_id.is_(None),
+                        ~Booking.booking_number.startswith("LG-R-"),
+                    )
                     .order_by(Booking.arrival_date, Booking.booking_number)
                 )
             )
 
+    def _group(self, session, ids, items=None):
+        keys = ids if isinstance(ids, tuple) else (ids,)
+        if not keys or len(set(keys)) != len(keys):
+            raise ValueError("Bitte unterschiedliche Buchungen markieren.")
+        bookings = [self._get_booking(session, key) for key in keys]
+        if len({b.customer_id for b in bookings}) != 1:
+            raise ValueError("Alle Buchungen brauchen denselben Rechnungsempfänger.")
+        if len({(b.arrival_date, b.departure_date) for b in bookings}) != 1:
+            raise ValueError("Bitte Buchungen mit gleicher An- und Abreise auswählen.")
+        if any(b.booking_number.startswith("LG-R-") for b in bookings):
+            raise ValueError("Mindestens eine Buchung wurde bereits in Lodgit abgerechnet.")
+        if session.scalar(select(invoice_bookings.c.invoice_id).where(
+            invoice_bookings.c.booking_id.in_(keys)
+        )):
+            raise ValueError("Für mindestens einen Vorgang wurde bereits eine Rechnung ausgestellt.")
+        if len(keys) > 1 and items is not None:
+            if len(items) < len(keys) or any(
+                item.description != self._description(b)
+                for b, item in zip(bookings, items)
+            ):
+                raise ValueError("Die Apartmentpositionen haben sich geändert. Bitte neu öffnen.")
+        return bookings
+
+    @staticmethod
+    def _description(b):
+        return (
+            f"{b.apartment.code} – {b.apartment.name} ({b.booking_number}), "
+            f"{b.arrival_date:%d.%m.%Y} – {b.departure_date:%d.%m.%Y}"
+        )
+
     def default_line_items(
-        self, booking_id: int, *, tax_rate: Decimal = Decimal("7.00")
+        self, booking_id: int | tuple[int, ...], *, tax_rate: Decimal = Decimal("7.00")
     ) -> tuple[list[DocumentLineItem], int | None]:
         with self._session_factory() as session:
+            if isinstance(booking_id, tuple):
+                return [
+                    DocumentLineItem(self._description(b), Decimal(1), "Pauschale",
+                                     b.total_gross, b.tax_rate or tax_rate)
+                    for b in self._group(session, booking_id)
+                ], None
             booking = self._get_booking(session, booking_id)
             offer = session.scalar(
                 select(Offer)
@@ -106,11 +148,12 @@ class InvoiceService:
             )
 
     def preview_invoice(
-        self, booking_id: int, line_items: list[DocumentLineItem], path: Path
+        self, booking_id: int | tuple[int, ...], line_items: list[DocumentLineItem], path: Path
     ) -> Path:
         items = validate_line_items(line_items)
         with self._session_factory() as session:
-            booking = self._get_booking(session, booking_id)
+            bookings = self._group(session, booking_id, items)
+            booking = bookings[0]
             profile = session.get(BusinessProfile, 1)
             OfferService._validate_profile(profile)
             render_document_pdf(
@@ -120,7 +163,7 @@ class InvoiceService:
                 issued_at=datetime.now(UTC),
                 service_start=booking.arrival_date,
                 service_end=booking.departure_date,
-                booking_number=booking.booking_number,
+                booking_number=", ".join(b.booking_number for b in bookings),
                 customer=OfferService._customer_snapshot(booking),
                 issuer=OfferService._issuer_snapshot(profile),
                 items=items,
@@ -131,7 +174,7 @@ class InvoiceService:
 
     def create_invoice(
         self,
-        booking_id: int,
+        booking_id: int | tuple[int, ...],
         *,
         tax_rate: Decimal = Decimal("0.00"),
         line_items: list[DocumentLineItem] | None = None,
@@ -148,9 +191,8 @@ class InvoiceService:
         created_path: Path | None = None
         try:
             with self._session_factory.begin() as session:
-                booking = self._get_booking(session, booking_id)
-                if session.scalar(select(Invoice.id).where(Invoice.booking_id == booking_id)):
-                    raise ValueError("Für diesen Vorgang wurde bereits eine Rechnung ausgestellt.")
+                bookings = self._group(session, booking_id, items)
+                booking = bookings[0]
                 if source_offer_id is not None and not session.scalar(
                     select(Offer.id).where(
                         Offer.id == source_offer_id, Offer.booking_id == booking_id
@@ -190,6 +232,9 @@ class InvoiceService:
                 )
                 session.add(invoice)
                 session.flush()
+                session.execute(invoice_bookings.insert(), [
+                    {"booking_id": b.id, "invoice_id": invoice.id} for b in bookings
+                ])
                 created_path = self._document_dir / f"{invoice_number}.pdf"
                 render_document_pdf(
                     created_path,
@@ -198,7 +243,7 @@ class InvoiceService:
                     issued_at=issued_at,
                     service_start=booking.arrival_date,
                     service_end=booking.departure_date,
-                    booking_number=booking.booking_number,
+                    booking_number=", ".join(b.booking_number for b in bookings),
                     customer=customer,
                     issuer=issuer,
                     items=items,
@@ -214,7 +259,7 @@ class InvoiceService:
                         entity_id=invoice.id,
                         summary=f"Rechnung {invoice_number} ausgestellt",
                         changes_json=json.dumps(
-                            {"booking_id": booking.id, "gross_amount": str(gross_amount)}
+                            {"booking_id": booking.id, "booking_ids": [b.id for b in bookings], "gross_amount": str(gross_amount)}
                         ),
                         app_version=__version__,
                     )
@@ -232,6 +277,7 @@ class InvoiceService:
                 invoice = session.scalar(
                     select(Invoice)
                     .options(
+                        selectinload(Invoice.bookings).selectinload(Booking.apartment),
                         selectinload(Invoice.booking).selectinload(Booking.customer),
                         selectinload(Invoice.booking).selectinload(Booking.apartment),
                         selectinload(Invoice.cancellation),
@@ -274,7 +320,7 @@ class InvoiceService:
                     issued_at=issued_at,
                     service_start=invoice.service_start,
                     service_end=invoice.service_end,
-                    booking_number=invoice.booking.booking_number,
+                    booking_number=", ".join(b.booking_number for b in invoice.bookings),
                     customer=customer,
                     issuer=issuer,
                     items=items,

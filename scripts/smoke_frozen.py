@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-EXPECTED_SCHEMA = "20261202_10"
+EXPECTED_SCHEMA = "20261230_11"
 
 
 def main() -> int:
@@ -63,3 +63,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

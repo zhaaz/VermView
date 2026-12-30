@@ -19,6 +19,7 @@ HISTORICAL_REVISIONS = (
     "20261108_07",
     "20261113_08",
     "20261114_09",
+    "20261202_10",
 )
 
 
@@ -42,6 +43,6 @@ def test_every_historical_schema_upgrades_to_current_head(tmp_path, revision: st
     engine = create_database_engine(database_path)
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "20261202_10"
+            "20261230_11"
         )
         assert connection.scalar(text("PRAGMA integrity_check")) == "ok"

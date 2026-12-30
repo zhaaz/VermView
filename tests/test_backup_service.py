@@ -25,7 +25,7 @@ def test_backup_contains_consistent_database_documents_and_manifest(tmp_path) ->
     info = BackupService(database_path, documents_path, backups_path).create_backup()
 
     assert info.path.is_file()
-    assert info.schema_version == "20261202_10"
+    assert info.schema_version == "20261230_11"
     assert info.file_count == 2
     with zipfile.ZipFile(info.path) as archive:
         assert set(archive.namelist()) == {
@@ -35,7 +35,7 @@ def test_backup_contains_consistent_database_documents_and_manifest(tmp_path) ->
         }
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["format_version"] == 1
-        assert manifest["schema_version"] == "20261202_10"
+        assert manifest["schema_version"] == "20261230_11"
 
         extracted_database = tmp_path / "extracted.db"
         extracted_database.write_bytes(archive.read("data/vermview.db"))

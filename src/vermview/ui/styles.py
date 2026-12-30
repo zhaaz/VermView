@@ -1,3 +1,7 @@
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication
+
+
 APP_STYLESHEET = """
 QWidget {
     color: #172033;
@@ -143,7 +147,38 @@ QHeaderView::section {
 }
 """
 
-DARK_STYLESHEET = APP_STYLESHEET + """
+_BASE = APP_STYLESHEET
+APP_STYLESHEET += """
+QScrollArea, QScrollArea > QWidget > QWidget, QStackedWidget {
+    background: #F4F6FA;
+}
+QTabBar::tab {
+    background: #E2E7F0;
+    padding: 8px 14px;
+    border: 1px solid #CBD3E1;
+}
+QTabBar::tab:selected { background: white; }
+QListView, QComboBox QAbstractItemView, QMenu, QCalendarWidget QAbstractItemView {
+    background: white;
+    color: #172033;
+    alternate-background-color: #EEF1F6;
+    selection-background-color: #2854C5;
+    selection-color: white;
+}
+QListView::item:selected, QComboBox QAbstractItemView::item:selected,
+QMenu::item:selected {
+    background: #2854C5;
+    color: white;
+}
+QCalendarWidget QWidget#qt_calendar_navigationbar,
+QCalendarWidget QToolButton {
+    background: #EEF1F6;
+    color: #172033;
+}
+QCalendarWidget QToolButton:hover { background: #DCE5FF; }
+"""
+
+DARK_STYLESHEET = _BASE + """
 QMainWindow, QWidget#RootWidget, QDialog, QStackedWidget, QTabWidget::pane {
     background: #0F172A;
     color: #E2E8F0;
@@ -249,3 +284,24 @@ QScrollArea, QScrollArea > QWidget > QWidget {
 }
 """
 
+
+
+def apply_theme(application: QApplication, dark: bool) -> None:
+    # Fusion can inherit a macOS palette opposite to the saved VermView theme.
+    palette = application.style().standardPalette()
+    role = QPalette.ColorRole
+    window, base, alternate, text, muted = (
+        ("#0F172A", "#1E293B", "#172033", "#E2E8F0", "#94A3B8")
+        if dark else ("#F4F6FA", "#FFFFFF", "#EEF1F6", "#172033", "#56647A")
+    )
+    for key, value in {
+        role.Window: window, role.Base: base, role.AlternateBase: alternate,
+        role.Button: base, role.WindowText: text, role.ButtonText: text,
+        role.Text: text, role.PlaceholderText: muted, role.Highlight: "#2854C5",
+        role.HighlightedText: "#FFFFFF", role.ToolTipBase: base, role.ToolTipText: text,
+    }.items():
+        palette.setColor(key, QColor(value))
+    for key in (role.Text, role.ButtonText, role.WindowText):
+        palette.setColor(QPalette.ColorGroup.Disabled, key, QColor(muted))
+    application.setPalette(palette)
+    application.setStyleSheet(DARK_STYLESHEET if dark else APP_STYLESHEET)

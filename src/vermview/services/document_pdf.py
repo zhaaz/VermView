@@ -119,7 +119,7 @@ def render_document_pdf(
     story.extend((Spacer(1, 10 * mm), Paragraph(document_title, title_style)))
     details = (
         f"Datum: {issued_at:%d.%m.%Y}<br/>"
-        f"Vorgang: {html.escape(booking_number)}<br/>"
+        f"{'Vorgänge' if ', ' in booking_number else 'Vorgang'}: {html.escape(booking_number)}<br/>"
         f"Leistungszeitraum: {service_start:%d.%m.%Y} - {service_end:%d.%m.%Y}"
     )
     if reference:
